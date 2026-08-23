@@ -19,37 +19,43 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       icon: Icons.rocket_launch_rounded,
       secondaryIcon: Icons.auto_awesome_rounded,
       title: 'Welcome to Your Hub',
-      description: 'One place to organize your thoughts, build better habits, and stay on top of your life. Let us show you how it works.',
+      description:
+          'One place to organize your thoughts, build better habits, and stay on top of your life. Let us show you how it works.',
     ),
     OnboardingPage(
       icon: Icons.note_alt_rounded,
       secondaryIcon: Icons.push_pin_rounded,
       title: 'Never Lose a Great Idea',
-      description: 'Capture thoughts instantly with rich text notes. Organize with colors and tags, and keep your favorites pinned at the top.',
+      description:
+          'Capture thoughts instantly with rich text notes. Organize with colors and tags, and keep your favorites pinned at the top.',
     ),
     OnboardingPage(
       icon: Icons.checklist_rtl_rounded,
       secondaryIcon: Icons.local_fire_department_rounded,
       title: 'Build Habits That Stick',
-      description: 'Track daily habits with streaks and reminders. Watch your progress grow with visual weekly and monthly insights.',
+      description:
+          'Track daily habits with streaks and reminders. Watch your progress grow with visual weekly and monthly insights.',
     ),
     OnboardingPage(
       icon: Icons.calendar_month_rounded,
       secondaryIcon: Icons.notifications_active_rounded,
       title: 'Stay On Top of Your Schedule',
-      description: 'See events, habits, and notes in one unified calendar. Set reminders so nothing slips through the cracks.',
+      description:
+          'See events, habits, and notes in one unified calendar. Set reminders so nothing slips through the cracks.',
     ),
     OnboardingPage(
       icon: Icons.calculate_rounded,
       secondaryIcon: Icons.functions_rounded,
       title: 'Calculate On the Go',
-      description: 'Quick calculations with history and memory functions. Switch to scientific mode when you need more power.',
+      description:
+          'Quick calculations with history and memory functions. Switch to scientific mode when you need more power.',
     ),
     OnboardingPage(
       icon: Icons.hourglass_empty_rounded,
       secondaryIcon: Icons.flag_rounded,
       title: 'See Your Life in Perspective',
-      description: 'Track days lived and set life milestones. A gentle reminder to make each day count.',
+      description:
+          'Track days lived and set life milestones. A gentle reminder to make each day count.',
     ),
   ];
 
@@ -94,7 +100,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLastPage = _currentPage == _pages.length - 1;
-    final isLandscape = MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
+    final isLandscape =
+        MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
     final activeDotColor = theme.colorScheme.primary;
     final inactiveDotColor = theme.colorScheme.outlineVariant;
 
@@ -109,9 +116,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                      color: theme.colorScheme.surfaceContainerHighest
+                          .withValues(alpha: 0.6),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -133,7 +144,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         onPressed: _completeOnboarding,
                         style: TextButton.styleFrom(
                           foregroundColor: theme.colorScheme.onSurfaceVariant,
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          minimumSize: const Size(64, 48),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
@@ -162,7 +178,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             if (isLandscape) const SizedBox(height: 8),
             // Bottom Controls Area
             Padding(
-              padding: const EdgeInsets.only(left: 24, right: 24, top: 12, bottom: 20),
+              padding: const EdgeInsets.only(
+                left: 24,
+                right: 24,
+                top: 12,
+                bottom: 20,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
@@ -176,27 +197,41 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           (index) => GestureDetector(
                             onTap: () => _goToPage(index),
                             behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 300),
-                                curve: Curves.easeOutCubic,
-                                width: _currentPage == index ? 32 : 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: _currentPage == index
-                                      ? activeDotColor
-                                      : inactiveDotColor,
-                                  borderRadius: BorderRadius.circular(4),
-                                  boxShadow: _currentPage == index
-                                      ? [
-                                          BoxShadow(
-                                            color: activeDotColor.withValues(alpha: 0.3),
-                                            blurRadius: 6,
-                                            offset: const Offset(0, 2),
-                                          ),
-                                        ]
-                                      : null,
+                            child: Semantics(
+                              button: true,
+                              label:
+                                  'Page ${index + 1} of ${_pages.length}',
+                              selected: _currentPage == index,
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(
+                                      milliseconds: 300,
+                                    ),
+                                    curve: Curves.easeOutCubic,
+                                    width: _currentPage == index ? 32 : 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          _currentPage == index
+                                              ? activeDotColor
+                                              : inactiveDotColor,
+                                      borderRadius: BorderRadius.circular(4),
+                                      boxShadow:
+                                          _currentPage == index
+                                              ? [
+                                                BoxShadow(
+                                                  color: activeDotColor
+                                                      .withValues(alpha: 0.3),
+                                                  blurRadius: 6,
+                                                  offset: const Offset(0, 2),
+                                                ),
+                                              ]
+                                              : null,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -211,56 +246,73 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             duration: const Duration(milliseconds: 250),
                             curve: Curves.easeInOutCubic,
                             width: _currentPage > 0 ? 56 : 0,
-                            margin: EdgeInsets.only(right: _currentPage > 0 ? 12 : 0),
-                            child: _currentPage > 0
-                                ? IconButton.filledTonal(
-                                    onPressed: _goToPreviousPage,
-                                    icon: const Icon(Icons.arrow_back_rounded),
-                                    iconSize: 22,
-                                    style: IconButton.styleFrom(
-                                      minimumSize: const Size(56, 56),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(16),
+                            margin: EdgeInsets.only(
+                              right: _currentPage > 0 ? 12 : 0,
+                            ),
+                            child:
+                                _currentPage > 0
+                                    ? IconButton.filledTonal(
+                                      onPressed: _goToPreviousPage,
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
                                       ),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
+                                      iconSize: 22,
+                                      style: IconButton.styleFrom(
+                                        minimumSize: const Size(56, 56),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    : const SizedBox.shrink(),
                           ),
                           Expanded(
                             child: FilledButton(
-                              onPressed: isLastPage
-                                  ? _completeOnboarding
-                                  : _goToNextPage,
+                              onPressed:
+                                  isLastPage
+                                      ? _completeOnboarding
+                                      : _goToNextPage,
                               style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
                                 minimumSize: const Size(double.infinity, 56),
-                                backgroundColor: isLastPage
-                                    ? theme.colorScheme.primary
-                                    : theme.colorScheme.primary,
+                                backgroundColor: theme.colorScheme.primary,
                                 elevation: isLastPage ? 2 : 0,
                               ),
                               child: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 200),
-                                transitionBuilder: (child, animation) =>
-                                    ScaleTransition(scale: animation, child: child),
+                                transitionBuilder:
+                                    (child, animation) => ScaleTransition(
+                                      scale: animation,
+                                      child: child,
+                                    ),
                                 child: Row(
                                   key: ValueKey(isLastPage),
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
                                       isLastPage ? 'Get Started' : 'Next',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 16,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight:
+                                            isLastPage
+                                                ? FontWeight.w800
+                                                : FontWeight.bold,
                                         letterSpacing: -0.2,
                                       ),
                                     ),
                                     if (isLastPage) ...[
                                       const SizedBox(width: 8),
-                                      const Icon(Icons.arrow_forward_rounded, size: 20),
+                                      const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 20,
+                                      ),
                                     ],
                                   ],
                                 ),
@@ -298,9 +350,15 @@ class OnboardingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isLandscape = MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
+    final isLandscape =
+        MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
 
-    Widget buildIllustration(double size, double iconSize, double badgeSize, double badgeIconSize) {
+    Widget buildIllustration(
+      double size,
+      double iconSize,
+      double badgeSize,
+      double badgeIconSize,
+    ) {
       return Stack(
         alignment: Alignment.center,
         clipBehavior: Clip.none,
@@ -340,7 +398,11 @@ class OnboardingPage extends StatelessWidget {
                 ),
               ],
             ),
-            child: Icon(icon, size: iconSize, color: theme.colorScheme.onPrimary),
+            child: Icon(
+              icon,
+              size: iconSize,
+              color: theme.colorScheme.onPrimary,
+            ),
           ),
           // Floating Secondary Badge Accent
           Positioned(
@@ -452,4 +514,3 @@ class OnboardingPage extends StatelessWidget {
     );
   }
 }
-

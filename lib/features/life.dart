@@ -4,8 +4,24 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../database.dart';
+import '../theme/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 
+String _compact(num v) {
+  if (v >= 1000000000) {
+    final b = v / 1000000000;
+    return '${b.toStringAsFixed(b >= 10 ? 0 : 1)}B';
+  }
+  if (v >= 1000000) {
+    final m = v / 1000000;
+    return '${m.toStringAsFixed(m >= 10 ? 0 : 1)}M';
+  }
+  if (v >= 100000) {
+    final k = v / 1000;
+    return '${k.toStringAsFixed(k >= 10 ? 0 : 1)}K';
+  }
+  return NumberFormat('#,###').format(v);
+}
 
 class LifeProvider extends ChangeNotifier {
   DateTime? _dob;
@@ -235,14 +251,17 @@ class LifeScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
                         ),
                         minimumSize: const Size.fromHeight(56),
                       ),
                       icon: const Icon(Icons.calendar_today),
                       label: const Text(
                         'Enter Date of Birth',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -302,7 +321,6 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
 
     return Scaffold(
       appBar: AppBar(
@@ -337,8 +355,14 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
       ),
       body: SafeArea(
         top: false,
-        child: Builder(
-          builder: (context) {
+        child: StreamBuilder<DateTime>(
+          stream: Stream.periodic(
+            const Duration(seconds: 1),
+            (_) => DateTime.now(),
+          ),
+          initialData: DateTime.now(),
+          builder: (context, snapshot) {
+            final now = snapshot.data ?? DateTime.now();
             final difference = now.difference(widget.dob);
             int years = now.year - widget.dob.year;
             int months = now.month - widget.dob.month;
@@ -389,11 +413,15 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
               remainingDays = 0;
             }
 
+            final midBandColor =
+                theme.brightness == Brightness.light
+                    ? const Color(0xFFB26A00)
+                    : Colors.amber.shade300;
             final progressColor =
                 lifePercentage < 50
                     ? theme.colorScheme.primary
                     : lifePercentage < 80
-                    ? theme.colorScheme.tertiary
+                    ? midBandColor
                     : theme.colorScheme.secondary;
 
             return SingleChildScrollView(
@@ -432,308 +460,348 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                               ),
                             ],
                           ),
-                        const SizedBox(height: 16),
-                        Semantics(
-                          label:
-                              '$years years, $months months, $days days elapsed since birth',
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  '$years',
-                                  style: const TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.bold,
+                          const SizedBox(height: 16),
+                          Semantics(
+                            label:
+                                '$years years, $months months, $days days elapsed since birth',
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '$years',
+                                    style: const TextStyle(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  ' yrs  ',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
+                                  Text(
+                                    ' yrs  ',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  '$months',
-                                  style: const TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.bold,
+                                  Text(
+                                    '$months',
+                                    style: const TextStyle(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  ' mos  ',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
+                                  Text(
+                                    ' mos  ',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  '$days',
-                                  style: const TextStyle(
-                                    fontSize: 48,
-                                    fontWeight: FontWeight.bold,
+                                  Text(
+                                    '$days',
+                                    style: const TextStyle(
+                                      fontSize: 48,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  ' days',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
+                                  Text(
+                                    ' days',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Born on ${DateFormat('MMMM d, yyyy').format(widget.dob)}',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 8),
+                          Text(
+                            'Born on ${DateFormat('MMMM d, yyyy').format(widget.dob)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  elevation: 0,
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Life Progress Meter',
-                                overflow: TextOverflow.ellipsis,
+                  const SizedBox(height: 16),
+                  Card(
+                    elevation: 0,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Life Progress Meter',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                '$formattedPercentage%',
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.bold,
+                                  color: progressColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            label: 'Life progress',
+                            value: '$formattedPercentage% complete',
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: (lifePercentage / 100).clamp(0.0, 1.0),
+                                minHeight: 14,
+                                backgroundColor:
+                                    theme.colorScheme.surfaceContainerHighest,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  progressColor,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Text(
-                              '$formattedPercentage%',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: progressColor,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Early years · Past halfway · Final stretch',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 11,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              _showLifeExpectancyDialog(
+                                context,
+                                widget.provider,
+                              );
+                            },
+                            style: TextButton.styleFrom(
+                              foregroundColor:
+                                  theme.colorScheme.onSurfaceVariant,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
                               ),
+                              minimumSize: const Size(0, 48),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: LinearProgressIndicator(
-                            value: (lifePercentage / 100).clamp(0.0, 1.0),
-                            minHeight: 14,
-                            backgroundColor:
-                                theme.colorScheme.surfaceContainerHighest,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              progressColor,
+                            icon: const Icon(Icons.tune_rounded, size: 16),
+                            label: Text(
+                              'Based on a life expectancy of ${widget.expectedYears} years — tap to adjust',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall,
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Based on a life expectancy of ${widget.expectedYears} years.',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                          const SizedBox(height: 4),
+                          Text(
+                            'You have lived $formattedPercentage% of your expected life.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: progressColor,
+                            ),
+                            textAlign: TextAlign.center,
                           ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'You have lived $formattedPercentage% of your expected life.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: progressColor,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Card(
-                  elevation: 0,
-                  color: theme.colorScheme.tertiaryContainer.withValues(
-                    alpha: 0.3,
+                  const SizedBox(height: 16),
+                  Card(
+                    elevation: 0,
+                    color: theme.colorScheme.tertiaryContainer.withValues(
+                      alpha: 0.3,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.hourglass_bottom_rounded,
+                                color: theme.colorScheme.tertiary,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'EXPECTED REMAINING TIME',
+                                    maxLines: 1,
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      letterSpacing: 1,
+                                      color: theme.colorScheme.tertiary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Semantics(
+                            label:
+                                '$remainingYears years, $remainingMonths months, $remainingDays days remaining',
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    '$remainingYears',
+                                    style: const TextStyle(
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    ' yrs  ',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$remainingMonths',
+                                    style: const TextStyle(
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    ' mos  ',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$remainingDays',
+                                    style: const TextStyle(
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    ' days',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _LiveRemainingDurationTicker(
+                            expectedDeathDate: expectedDeathDate,
+                            color: theme.colorScheme.tertiary,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Row(
+                  const SizedBox(height: 16),
+                  Text(
+                    'REAL-TIME LIFE METRICS',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      letterSpacing: 1,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  RepaintBoundary(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final crossAxisCount =
+                            constraints.maxWidth < 400
+                                ? 2
+                                : constraints.maxWidth < 700
+                                ? 3
+                                : 5;
+                        return GridView.count(
+                          crossAxisCount: crossAxisCount,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          childAspectRatio: 1.25,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
                           children: [
-                            Icon(
-                              Icons.hourglass_bottom_rounded,
+                            _MetricCard(
+                              title: 'Total Days',
+                              value: NumberFormat('#,###').format(totalDays),
+                              icon: Icons.today_rounded,
                               color: theme.colorScheme.tertiary,
-                              size: 20,
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  'EXPECTED REMAINING TIME',
-                                  maxLines: 1,
-                                  style:
-                                      theme.textTheme.labelLarge?.copyWith(
-                                    letterSpacing: 1,
-                                    color: theme.colorScheme.tertiary,
-                                  ),
-                                ),
-                              ),
+                            _MetricCard(
+                              title: 'Total Weeks',
+                              value: (totalDays / 7).toStringAsFixed(1),
+                              icon: Icons.date_range_rounded,
+                              color: theme.colorScheme.primary,
+                            ),
+                            _MetricCard(
+                              title: 'Total Hours',
+                              value: NumberFormat('#,###').format(totalHours),
+                              icon: Icons.watch_later_rounded,
+                              color: theme.colorScheme.secondary,
+                            ),
+                            _MetricCard(
+                              title: 'Total Minutes',
+                              value:
+                                  totalMinutes >= 100000
+                                      ? _compact(totalMinutes)
+                                      : NumberFormat('#,###').format(
+                                        totalMinutes,
+                                      ),
+                              icon: Icons.timer_rounded,
+                              color: theme.colorScheme.tertiary,
+                            ),
+                            _MetricCard(
+                              title: 'Total Seconds',
+                              value:
+                                  totalSeconds >= 100000
+                                      ? _compact(totalSeconds)
+                                      : NumberFormat('#,###').format(
+                                        totalSeconds,
+                                      ),
+                              icon: Icons.hourglass_full_rounded,
+                              color: theme.colorScheme.tertiary,
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 12),
-                        Semantics(
-                          label:
-                              '$remainingYears years, $remainingMonths months, $remainingDays days remaining',
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  '$remainingYears',
-                                  style: const TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  ' yrs  ',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                Text(
-                                  '$remainingMonths',
-                                  style: const TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  ' mos  ',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                Text(
-                                  '$remainingDays',
-                                  style: const TextStyle(
-                                    fontSize: 36,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  ' days',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color:
-                                        theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _LiveRemainingDurationTicker(
-                          expectedDeathDate: expectedDeathDate,
-                          color: theme.colorScheme.tertiary,
-                        ),
-                      ],
+                        );
+                      },
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'REAL-TIME LIFE METRICS',
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    letterSpacing: 1,
-                    color: theme.colorScheme.outline,
+                  const SizedBox(height: 16),
+                  RepaintBoundary(
+                    child: _LifeMilestonesCard(dob: widget.dob, theme: theme),
                   ),
-                ),
-                const SizedBox(height: 8),
-                LayoutBuilder(
-                  builder: (context, constraints) {
-                    final crossAxisCount =
-                        constraints.maxWidth < 400
-                            ? 2
-                            : constraints.maxWidth < 700
-                            ? 3
-                            : 5;
-                    return GridView.count(
-                      crossAxisCount: crossAxisCount,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      childAspectRatio: 1.25,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      children: [
-                        _MetricCard(
-                          title: 'Total Days',
-                          value: NumberFormat('#,###').format(totalDays),
-                          icon: Icons.today_rounded,
-                          color: theme.colorScheme.tertiary,
-                        ),
-                        _MetricCard(
-                          title: 'Total Weeks',
-                          value: (totalDays / 7).toStringAsFixed(1),
-                          icon: Icons.date_range_rounded,
-                          color: theme.colorScheme.primary,
-                        ),
-                        _MetricCard(
-                          title: 'Total Hours',
-                          value: NumberFormat('#,###').format(totalHours),
-                          icon: Icons.watch_later_rounded,
-                          color: theme.colorScheme.secondary,
-                        ),
-                        _MetricCard(
-                          title: 'Total Minutes',
-                          value: NumberFormat('#,###').format(totalMinutes),
-                          icon: Icons.timer_rounded,
-                          color: theme.colorScheme.tertiary,
-                        ),
-                        _MetricCard(
-                          title: 'Total Seconds',
-                          value: NumberFormat('#,###').format(totalSeconds),
-                          icon: Icons.hourglass_full_rounded,
-                          color: theme.colorScheme.tertiary,
-                        ),
-                      ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                _LifeMilestonesCard(dob: widget.dob, theme: theme),
-                const SizedBox(height: 16),
-              ],
-            ),
-          );
-        },
+                  const SizedBox(height: 16),
+                ],
+              ),
+            );
+          },
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Future<void> _pickDate(BuildContext context, LifeProvider provider) async {
     HapticFeedback.selectionClick();
@@ -875,14 +943,11 @@ class _LifeExpectancyDialogState extends State<LifeExpectancyDialog> {
             ],
             decoration: InputDecoration(
               labelText: 'Expected years',
-              border: const OutlineInputBorder(),
               helperText: 'Average life expectancy used for progress meter',
               errorText: _errorText,
             ),
           ),
-          if (_errorText != null) ...[
-            const SizedBox(height: 8),
-          ],
+          if (_errorText != null) ...[const SizedBox(height: 8)],
         ],
       ),
       actions: [
@@ -894,11 +959,11 @@ class _LifeExpectancyDialogState extends State<LifeExpectancyDialog> {
           onPressed:
               _errorText == null && widget.controller.text.trim().isNotEmpty
                   ? () {
-                      final years = int.parse(widget.controller.text.trim());
-                      HapticFeedback.selectionClick();
-                      widget.onSave(years);
-                      Navigator.pop(context);
-                    }
+                    final years = int.parse(widget.controller.text.trim());
+                    HapticFeedback.selectionClick();
+                    widget.onSave(years);
+                    Navigator.pop(context);
+                  }
                   : null,
           child: const Text('Save'),
         ),
@@ -915,43 +980,55 @@ class _LiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, child) {
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: color.withValues(alpha: 0.3),
+    final scaleAnimation = Tween<double>(begin: 0.75, end: 1.35).animate(
+      CurvedAnimation(parent: controller, curve: Curves.easeInOut),
+    );
+    final borderAlpha = Tween<double>(
+      begin: 0.15,
+      end: 0.4,
+    ).animate(controller);
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: controller,
+        builder: (context, child) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+              border: Border.all(
+                color: color.withValues(alpha: borderAlpha.value),
+              ),
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: color,
-                  shape: BoxShape.circle,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ScaleTransition(
+                  scale: scaleAnimation,
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                'LIVE',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: color,
-                  letterSpacing: 0.5,
+                const SizedBox(width: 4),
+                Text(
+                  'LIVE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: color,
+                    letterSpacing: 0.5,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        );
-      },
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -975,7 +1052,13 @@ class _MetricCard extends StatelessWidget {
       label: '$title: $value',
       child: Card(
         elevation: 0,
-        color: color.withValues(alpha: 0.08),
+        color: color.withValues(alpha: 0.12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+          side: BorderSide(
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           child: Column(
@@ -1064,19 +1147,25 @@ class _LiveRemainingDurationTickerState
     final mins = _remaining.isNegative ? 0 : _remaining.inMinutes % 60;
     final secs = _remaining.isNegative ? 0 : _remaining.inSeconds % 60;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: widget.color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          'Live Ticker: ${hours}h : ${mins}m : ${secs}s remaining',
-          style: theme.textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: widget.color,
+    return Semantics(
+      label: 'Time remaining today: $hours hours $mins minutes',
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: widget.color.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: ExcludeSemantics(
+            child: Text(
+              'Time left today: ${hours}h ${mins}m ${secs}s',
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: widget.color,
+              ),
+            ),
           ),
         ),
       ),
@@ -1107,12 +1196,6 @@ class _LifeMilestonesCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
-      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -1144,7 +1227,7 @@ class _LifeMilestonesCard extends StatelessWidget {
                 color: theme.colorScheme.surfaceContainerHighest.withValues(
                   alpha: 0.4,
                 ),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.chipRadius),
               ),
               child: Row(
                 children: [
@@ -1185,10 +1268,13 @@ class _LifeMilestonesCard extends StatelessWidget {
                   ),
                   if (daysToNextBirthday > 0)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
                       ),
                       child: Text(
                         '$daysToNextBirthday d',
@@ -1209,7 +1295,7 @@ class _LifeMilestonesCard extends StatelessWidget {
                 color: theme.colorScheme.surfaceContainerHighest.withValues(
                   alpha: 0.4,
                 ),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.chipRadius),
               ),
               child: Row(
                 children: [
@@ -1247,10 +1333,13 @@ class _LifeMilestonesCard extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.tertiaryContainer,
-                      borderRadius: BorderRadius.circular(8),
+                        color: theme.colorScheme.tertiaryContainer,
+                        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
                     ),
                     child: Text(
                       '$daysToMilestone d',

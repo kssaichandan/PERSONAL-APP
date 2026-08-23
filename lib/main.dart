@@ -204,7 +204,9 @@ class _MainScreenState extends State<MainScreen> {
                             gradient: LinearGradient(
                               colors: [
                                 theme.colorScheme.primaryContainer,
-                                theme.colorScheme.primary.withValues(alpha: 0.8),
+                                theme.colorScheme.primary.withValues(
+                                  alpha: 0.8,
+                                ),
                               ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
@@ -212,7 +214,9 @@ class _MainScreenState extends State<MainScreen> {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: theme.colorScheme.primary.withValues(alpha: 0.25),
+                                color: theme.colorScheme.primary.withValues(
+                                  alpha: 0.25,
+                                ),
                                 blurRadius: 10,
                                 offset: const Offset(0, 4),
                               ),
@@ -237,10 +241,7 @@ class _MainScreenState extends State<MainScreen> {
                               .toList(),
                     ),
                   Expanded(
-                    child: IndexedStack(
-                      index: _tab,
-                      children: _screens,
-                    ),
+                    child: IndexedStack(index: _tab, children: _screens),
                   ),
                 ],
               ),
@@ -249,22 +250,24 @@ class _MainScreenState extends State<MainScreen> {
                 isWide
                     ? null
                     : Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
-                              width: 1,
+                      decoration: BoxDecoration(
+                        border: Border(
+                          top: BorderSide(
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.3,
                             ),
+                            width: 1,
                           ),
                         ),
-                        child: NavigationBar(
-                          selectedIndex: _tab,
-                          onDestinationSelected: _selectTab,
-                          labelBehavior:
-                              NavigationDestinationLabelBehavior.alwaysShow,
-                          destinations: destinations,
-                        ),
                       ),
+                      child: NavigationBar(
+                        selectedIndex: _tab,
+                        onDestinationSelected: _selectTab,
+                        labelBehavior:
+                            NavigationDestinationLabelBehavior.alwaysShow,
+                        destinations: destinations,
+                      ),
+                    ),
           );
         },
       ),

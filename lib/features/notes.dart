@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../database.dart';
 import '../services/notification_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/text_utils.dart';
 import '../utils/snackbar_utils.dart';
 import '../widgets/app_color_picker.dart';
@@ -121,11 +122,13 @@ class NotesProvider extends ChangeNotifier {
   bool _loading = true;
   String? _error;
   String _query = '';
+  Timer? _searchDebounce;
   final Set<int> _selectedNotes = {};
   bool _showArchived = false;
   bool _gridView = false;
   String _sortBy = 'updated';
-  String _filterTag = 'all'; // 'all', 'favorite', 'reminder', 'priority', 'archived'
+  String _filterTag =
+      'all'; // 'all', 'favorite', 'reminder', 'priority', 'archived'
 
   static const _noteIdOffset = 5000;
 
@@ -136,7 +139,8 @@ class NotesProvider extends ChangeNotifier {
       case 'favorite':
         list = list.where((n) => n.favorite && !n.archived).toList();
       case 'reminder':
-        list = list.where((n) => n.reminderTime != null && !n.archived).toList();
+        list =
+            list.where((n) => n.reminderTime != null && !n.archived).toList();
       case 'priority':
         list = list.where((n) => n.priority >= 2 && !n.archived).toList();
       case 'archived':
@@ -150,13 +154,22 @@ class NotesProvider extends ChangeNotifier {
   List<Note> get trashedNotes =>
       _notes.where((n) => n.deletedAt != null).toList();
   int get trashCount => trashedNotes.length;
-  int get totalCount => _notes.where((n) => n.deletedAt == null && !n.archived).length;
+  int get totalCount =>
+      _notes.where((n) => n.deletedAt == null && !n.archived).length;
   int get favoriteCount =>
-      _notes.where((n) => n.favorite && n.deletedAt == null && !n.archived).length;
+      _notes
+          .where((n) => n.favorite && n.deletedAt == null && !n.archived)
+          .length;
   int get reminderCount =>
-      _notes.where((n) => n.reminderTime != null && n.deletedAt == null && !n.archived).length;
+      _notes
+          .where(
+            (n) => n.reminderTime != null && n.deletedAt == null && !n.archived,
+          )
+          .length;
   int get highPriorityCount =>
-      _notes.where((n) => n.priority >= 2 && n.deletedAt == null && !n.archived).length;
+      _notes
+          .where((n) => n.priority >= 2 && n.deletedAt == null && !n.archived)
+          .length;
   int get archivedCount =>
       _notes.where((n) => n.archived && n.deletedAt == null).length;
 
@@ -173,6 +186,12 @@ class NotesProvider extends ChangeNotifier {
   NotesProvider({NotificationService? notificationService})
     : _notificationService = notificationService {
     Future.microtask(() => load());
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 
   List<Note> _sorted(List<Note> list) {
@@ -207,22 +226,24 @@ class NotesProvider extends ChangeNotifier {
 
   void search(String q) {
     _query = q;
+    _searchDebounce?.cancel();
     if (q.isEmpty) {
       _filtered = [];
-    } else {
-      final query = q.toLowerCase();
+      notifyListeners();
+      return;
+    }
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      final query = _query.toLowerCase();
       _filtered =
           _notes
               .where(
                 (n) =>
                     n.title.toLowerCase().contains(query) ||
-                    deltaToPlainText(
-                      n.content,
-                    ).toLowerCase().contains(query),
+                    deltaToPlainText(n.content).toLowerCase().contains(query),
               )
               .toList();
-    }
-    notifyListeners();
+      notifyListeners();
+    });
   }
 
   Future<void> load() async {
@@ -401,8 +422,11 @@ class NotesProvider extends ChangeNotifier {
   }
 
   Future<void> deleteMultiple() async {
-    for (final id in _selectedNotes) {
-      await delete(id);
+    final targets = _notes
+        .where((n) => _selectedNotes.contains(n.id))
+        .toList();
+    for (final note in targets) {
+      await trash(note);
     }
     clearSelection();
   }
@@ -446,26 +470,22 @@ class NotesScreen extends StatelessWidget {
                           context: context,
                           builder:
                               (ctx) => AlertDialog(
-                                title: const Text('Delete Notes'),
+                                title: const Text('Move to Trash'),
                                 content: Text(
-                                  'Permanently delete $count selected note${count > 1 ? 's' : ''}? This action cannot be undone.',
+                                  'Move $count selected note${count > 1 ? 's' : ''} to trash?',
                                 ),
                                 actions: [
                                   TextButton(
-                                    onPressed:
-                                        () => Navigator.pop(ctx, false),
+                                    onPressed: () => Navigator.pop(ctx, false),
                                     child: const Text('Cancel'),
                                   ),
                                   TextButton(
-                                    onPressed:
-                                        () => Navigator.pop(ctx, true),
+                                    onPressed: () => Navigator.pop(ctx, true),
                                     child: Text(
                                       'Delete',
                                       style: TextStyle(
                                         color:
-                                            Theme.of(
-                                              context,
-                                            ).colorScheme.error,
+                                            Theme.of(context).colorScheme.error,
                                       ),
                                     ),
                                   ),
@@ -473,11 +493,20 @@ class NotesScreen extends StatelessWidget {
                               ),
                         );
                         if (confirmed == true) {
+                          final targets = p.notes
+                              .where((n) => p.selectedNotes.contains(n.id))
+                              .toList();
                           await p.deleteMultiple();
                           if (context.mounted) {
-                            showSuccessSnackBar(
+                            showActionSnackBar(
                               context,
-                              'Deleted $count notes',
+                              'Moved $count note${count > 1 ? 's' : ''} to trash',
+                              actionLabel: 'Undo',
+                              onAction: () {
+                                for (final n in targets) {
+                                  p.restore(n);
+                                }
+                              },
                             );
                           }
                         }
@@ -501,9 +530,7 @@ class NotesScreen extends StatelessWidget {
                       onPressed: () => _showTrash(context),
                     ),
                   IconButton(
-                    icon: Icon(
-                      p.gridView ? Icons.list : Icons.grid_view,
-                    ),
+                    icon: Icon(p.gridView ? Icons.list : Icons.grid_view),
                     tooltip: p.gridView ? 'List view' : 'Grid view',
                     onPressed: p.toggleGridView,
                   ),
@@ -587,279 +614,335 @@ class NotesScreen extends StatelessWidget {
           ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: TextField(
-                  decoration: InputDecoration(
-                    hintText: 'Search notes by title or content...',
-                    hintStyle: TextStyle(
-                      fontSize: 14,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+      body: GestureDetector(
+        onTap: () => FocusScope.of(context).unfocus(),
+        behavior: HitTestBehavior.translucent,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.5,
                     ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: theme.colorScheme.primary,
-                    ),
-                    suffixIcon: Consumer<NotesProvider>(
-                      builder:
-                          (_, p, __) =>
-                              p.query.isNotEmpty
-                                  ? IconButton(
-                                    icon: const Icon(Icons.close_rounded, size: 20),
-                                    tooltip: 'Clear search',
-                                    onPressed: () => p.search(''),
-                                  )
-                                  : const SizedBox.shrink(),
-                    ),
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                      borderSide: BorderSide(
-                        color: theme.colorScheme.primary,
-                        width: 1.5,
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 14,
-                    ),
+                    borderRadius: BorderRadius.circular(AppTheme.inputRadius),
                   ),
-                  onChanged: context.read<NotesProvider>().search,
+                  child: TextField(
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Search notes by title or content...',
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.7,
+                        ),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: theme.colorScheme.primary,
+                      ),
+                      suffixIcon: Consumer<NotesProvider>(
+                        builder:
+                            (_, p, __) =>
+                                p.query.isNotEmpty
+                                    ? IconButton(
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 20,
+                                      ),
+                                      tooltip: 'Clear search',
+                                      onPressed: () => p.search(''),
+                                    )
+                                    : const SizedBox.shrink(),
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.inputRadius,
+                        ),
+                        borderSide: BorderSide(
+                          color: theme.colorScheme.primary,
+                          width: 1.5,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                    ),
+                    onChanged: context.read<NotesProvider>().search,
+                    onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Consumer<NotesProvider>(
-                builder: (context, p, _) {
-                  final chips = [
-                    ('all', 'All', p.totalCount, Icons.notes_rounded),
-                    if (p.favoriteCount > 0)
-                      ('favorite', 'Favorites', p.favoriteCount, Icons.star_rounded),
-                    if (p.reminderCount > 0)
-                      ('reminder', 'Reminders', p.reminderCount, Icons.notifications_active_rounded),
-                    if (p.highPriorityCount > 0)
-                      ('priority', 'Priority', p.highPriorityCount, Icons.local_fire_department_rounded),
-                    if (p.archivedCount > 0)
-                      ('archived', 'Archived', p.archivedCount, Icons.archive_outlined),
-                  ];
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Consumer<NotesProvider>(
+                  builder: (context, p, _) {
+                    final chips = [
+                      ('all', 'All', p.totalCount, Icons.notes_rounded),
+                      if (p.favoriteCount > 0)
+                        (
+                          'favorite',
+                          'Favorites',
+                          p.favoriteCount,
+                          Icons.star_rounded,
+                        ),
+                      if (p.reminderCount > 0)
+                        (
+                          'reminder',
+                          'Reminders',
+                          p.reminderCount,
+                          Icons.notifications_active_rounded,
+                        ),
+                      if (p.highPriorityCount > 0)
+                        (
+                          'priority',
+                          'Priority',
+                          p.highPriorityCount,
+                          Icons.local_fire_department_rounded,
+                        ),
+                      if (p.archivedCount > 0)
+                        (
+                          'archived',
+                          'Archived',
+                          p.archivedCount,
+                          Icons.archive_outlined,
+                        ),
+                    ];
 
-                  return SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: chips.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
-                      itemBuilder: (context, idx) {
-                        final (tag, label, count, icon) = chips[idx];
-                        final isSelected = p.filterTag == tag;
-                        return FilterChip(
-                          selected: isSelected,
-                          showCheckmark: false,
-                          avatar: Icon(
-                            icon,
-                            size: 14,
-                            color: isSelected
-                                ? theme.colorScheme.onPrimaryContainer
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                          label: Text(
-                            '$label ($count)',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected
-                                  ? theme.colorScheme.onPrimaryContainer
-                                  : theme.colorScheme.onSurfaceVariant,
+                    return SizedBox(
+                      height: 48,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: chips.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (context, idx) {
+                          final (tag, label, count, icon) = chips[idx];
+                          final isSelected = p.filterTag == tag;
+                          return FilterChip(
+                            selected: isSelected,
+                            showCheckmark: false,
+                            avatar: Icon(
+                              icon,
+                              size: 14,
+                              color:
+                                  isSelected
+                                      ? theme.colorScheme.onPrimaryContainer
+                                      : theme.colorScheme.onSurfaceVariant,
                             ),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            p.setFilterTag(isSelected && tag != 'all' ? 'all' : tag);
-                          },
-                        );
-                      },
-                    ),
-                  );
-                },
+                            label: Text(
+                              '$label ($count)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight:
+                                    isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                color:
+                                    isSelected
+                                        ? theme.colorScheme.onPrimaryContainer
+                                        : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 0,
+                            ),
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              p.setFilterTag(
+                                isSelected && tag != 'all' ? 'all' : tag,
+                              );
+                            },
+                          );
+                        },
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-            Expanded(
-              child: Consumer<NotesProvider>(
-                builder: (context, p, _) {
-                  if (p.error != null) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.error_outline,
-                            size: 48,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            p.error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.tonalIcon(
-                            onPressed:
-                                () => context.read<NotesProvider>().load(),
-                            icon: const Icon(Icons.refresh, size: 18),
-                            label: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                  if (p.loading) {
-                    return const Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CircularProgressIndicator(),
-                          SizedBox(height: 16),
-                          Text('Loading notes...'),
-                        ],
-                      ),
-                    );
-                  }
-                  if (p.notes.isEmpty) {
-                    if (p.query.isNotEmpty) {
+              Expanded(
+                child: Consumer<NotesProvider>(
+                  builder: (context, p, _) {
+                    if (p.error != null) {
                       return Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.search_off,
-                              size: 64,
-                              color: Theme.of(context).colorScheme.outline,
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No matching notes found',
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Try a different search term or clear the search',
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodyMedium?.copyWith(
-                                color:
-                                    Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                              ),
+                              Icons.error_outline,
+                              size: 48,
+                              color: Theme.of(context).colorScheme.error,
                             ),
                             const SizedBox(height: 12),
-                            TextButton.icon(
+                            Text(
+                              p.error!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.tonalIcon(
                               onPressed:
-                                  () =>
-                                      context.read<NotesProvider>().search(''),
-                              icon: const Icon(Icons.clear, size: 18),
-                              label: const Text('Clear search'),
+                                  () => context.read<NotesProvider>().load(),
+                              icon: const Icon(Icons.refresh, size: 18),
+                              label: const Text('Retry'),
                             ),
                           ],
                         ),
                       );
                     }
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                    if (p.loading) {
+                      return const Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.all(20),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.note_alt_outlined,
-                                size: 48,
-                                color: theme.colorScheme.primary,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No notes yet',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Capture your thoughts, ideas, checklists, and memories all in one place.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-                            FilledButton.icon(
-                              onPressed: () async {
-                                HapticFeedback.selectionClick();
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => NoteEditorScreen(
-                                      provider: context.read<NotesProvider>(),
-                                    ),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: const Text('Create First Note'),
-                            ),
+                            CircularProgressIndicator(),
+                            SizedBox(height: 16),
+                            Text('Loading notes...'),
                           ],
                         ),
-                      ),
+                      );
+                    }
+                    if (p.notes.isEmpty) {
+                      if (p.query.isNotEmpty) {
+                        return Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.search_off,
+                                size: 64,
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No matching notes found',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Try a different search term or clear the search',
+                                style: Theme.of(
+                                  context,
+                                ).textTheme.bodyMedium?.copyWith(
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextButton.icon(
+                                onPressed:
+                                    () => context.read<NotesProvider>().search(
+                                      '',
+                                    ),
+                                icon: const Icon(Icons.clear, size: 18),
+                                label: const Text('Clear search'),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.primaryContainer
+                                      .withValues(alpha: 0.5),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.note_alt_outlined,
+                                  size: 48,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No notes yet',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Capture your thoughts, ideas, checklists, and memories all in one place.',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              FilledButton.icon(
+                                onPressed: () async {
+                                  HapticFeedback.selectionClick();
+                                  await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) => NoteEditorScreen(
+                                            provider:
+                                                context.read<NotesProvider>(),
+                                          ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: const Text('Create First Note'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                    final textScale = MediaQuery.textScalerOf(
+                      context,
+                    ).scale(1.0);
+                    Widget buildContent() {
+                      if (p.gridView) {
+                        return GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+                          gridDelegate:
+                              SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: 200,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                                childAspectRatio: textScale > 1.2 ? 0.7 : 0.85,
+                              ),
+                          itemCount: p.notes.length,
+                          itemBuilder:
+                              (_, i) => _NoteCard(note: p.notes[i], grid: true),
+                        );
+                      }
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
+                        itemCount: p.notes.length,
+                        itemBuilder:
+                            (_, i) => _NoteCard(note: p.notes[i], grid: false),
+                      );
+                    }
+
+                    return RefreshIndicator(
+                      onRefresh: () => p.load(),
+                      child: buildContent(),
                     );
-                  }
-                  final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-                  if (p.gridView) {
-                    return GridView.builder(
-                      padding: const EdgeInsets.all(16),
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 200,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        childAspectRatio: textScale > 1.2 ? 0.7 : 0.85,
-                      ),
-                      itemCount: p.notes.length,
-                      itemBuilder:
-                          (_, i) => _NoteCard(note: p.notes[i], grid: true),
-                    );
-                  }
-                  return ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
-                    itemCount: p.notes.length,
-                    itemBuilder:
-                        (_, i) => _NoteCard(note: p.notes[i], grid: false),
-                  );
-                },
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton(
@@ -928,8 +1011,7 @@ class NotesScreen extends StatelessWidget {
                                         actions: [
                                           TextButton(
                                             onPressed:
-                                                () =>
-                                                    Navigator.pop(ctx, false),
+                                                () => Navigator.pop(ctx, false),
                                             child: const Text('Cancel'),
                                           ),
                                           TextButton(
@@ -973,7 +1055,7 @@ class NotesScreen extends StatelessWidget {
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                     Icon(
+                                    Icon(
                                       Icons.delete_outline,
                                       size: 48,
                                       color:
@@ -994,9 +1076,9 @@ class NotesScreen extends StatelessWidget {
                                         context,
                                       ).textTheme.bodySmall?.copyWith(
                                         color:
-                                          Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
+                                            Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
@@ -1041,8 +1123,51 @@ class NotesScreen extends StatelessWidget {
                                                 ).colorScheme.error,
                                           ),
                                           tooltip: 'Delete permanently',
-                                          onPressed:
-                                              () => provider.delete(note.id!),
+                                          onPressed: () async {
+                                            final confirmed =
+                                                await showDialog<bool>(
+                                                  context: context,
+                                                  builder:
+                                                      (ctx) => AlertDialog(
+                                                        title: const Text(
+                                                          'Delete Permanently',
+                                                        ),
+                                                        content: Text(
+                                                          'Permanently delete "${note.title.isNotEmpty ? note.title : 'Untitled'}"? This action cannot be undone.',
+                                                        ),
+                                                        actions: [
+                                                          TextButton(
+                                                            onPressed:
+                                                                () => Navigator.pop(
+                                                                  ctx,
+                                                                  false,
+                                                                ),
+                                                            child: const Text(
+                                                              'Cancel',
+                                                            ),
+                                                          ),
+                                                          TextButton(
+                                                            onPressed:
+                                                                () => Navigator.pop(
+                                                                  ctx,
+                                                                  true,
+                                                                ),
+                                                            child: Text(
+                                                              'Delete',
+                                                              style: TextStyle(
+                                                                color: Theme.of(
+                                                                  context,
+                                                                ).colorScheme.error,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                );
+                                            if (confirmed == true) {
+                                              await provider.delete(note.id!);
+                                            }
+                                          },
                                         ),
                                       ],
                                     ),
@@ -1066,26 +1191,35 @@ class _NoteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final provider = context.read<NotesProvider>();
+    final isDark = theme.brightness == Brightness.dark;
+    Color priorityTone(int priority) => switch (priority) {
+      3 => isDark ? const Color(0xFFFF8A80) : const Color(0xFFB71C1C),
+      2 => isDark ? const Color(0xFFFFB74D) : const Color(0xFF8F5200),
+      _ => isDark ? const Color(0xFF4DD0E1) : const Color(0xFF006978),
+    };
 
     Color? bg;
     if (note.color != null) {
-      bg = Color(note.color!).withValues(alpha: theme.brightness == Brightness.dark ? 0.25 : 0.4);
+      bg = Color(
+        note.color!,
+      ).withValues(alpha: theme.brightness == Brightness.dark ? 0.25 : 0.4);
     }
 
     final card = Card(
       color: bg,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         side: BorderSide(
-          color: provider.selectedNotes.contains(note.id)
-              ? theme.colorScheme.primary
-              : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+          color:
+              provider.selectedNotes.contains(note.id)
+                  ? theme.colorScheme.primary
+                  : theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
           width: provider.selectedNotes.contains(note.id) ? 2 : 1,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         onTap:
             provider.isSelectionMode
                 ? () {
@@ -1098,7 +1232,8 @@ class _NoteCard extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder:
-                          (_) => NoteEditorScreen(note: note, provider: provider),
+                          (_) =>
+                              NoteEditorScreen(note: note, provider: provider),
                     ),
                   );
                 },
@@ -1121,7 +1256,10 @@ class _NoteCard extends StatelessWidget {
                       children: [
                         if (note.pinned)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(6),
@@ -1138,7 +1276,7 @@ class _NoteCard extends StatelessWidget {
                                 Text(
                                   'Pinned',
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.bold,
                                     color: theme.colorScheme.onPrimaryContainer,
                                   ),
@@ -1160,19 +1298,37 @@ class _NoteCard extends StatelessWidget {
                           ),
                         if (note.priority > 0)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: switch (note.priority) {
-                                3 => theme.brightness == Brightness.dark ? const Color(0xFF5C1D1D) : const Color(0xFFFFEBEE),
-                                2 => theme.brightness == Brightness.dark ? const Color(0xFF5C3A1D) : const Color(0xFFFFF3E0),
-                                _ => theme.brightness == Brightness.dark ? const Color(0xFF1D4A5C) : const Color(0xE0E0F7FA),
+                                3 =>
+                                  theme.brightness == Brightness.dark
+                                      ? const Color(0xFF5C1D1D)
+                                      : const Color(0xFFFFEBEE),
+                                2 =>
+                                  theme.brightness == Brightness.dark
+                                      ? const Color(0xFF5C3A1D)
+                                      : const Color(0xFFFFF3E0),
+                                _ =>
+                                  theme.brightness == Brightness.dark
+                                      ? const Color(0xFF1D4A5C)
+                                      : const Color(0xFFE0F7FA),
                               },
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
                                 color: switch (note.priority) {
-                                  3 => const Color(0xFFE53935).withValues(alpha: 0.4),
-                                  2 => const Color(0xFFFB8C00).withValues(alpha: 0.4),
-                                  _ => const Color(0xFF00ACC1).withValues(alpha: 0.4),
+                                  3 => const Color(
+                                    0xFFE53935,
+                                  ).withValues(alpha: 0.4),
+                                  2 => const Color(
+                                    0xFFFB8C00,
+                                  ).withValues(alpha: 0.4),
+                                  _ => const Color(
+                                    0xFF00ACC1,
+                                  ).withValues(alpha: 0.4),
                                 },
                                 width: 1,
                               ),
@@ -1187,11 +1343,7 @@ class _NoteCard extends StatelessWidget {
                                     _ => Icons.arrow_downward_rounded,
                                   },
                                   size: 11,
-                                  color: switch (note.priority) {
-                                    3 => const Color(0xFFE53935),
-                                    2 => const Color(0xFFFB8C00),
-                                    _ => const Color(0xFF00ACC1),
-                                  },
+                                  color: priorityTone(note.priority),
                                 ),
                                 const SizedBox(width: 2),
                                 Text(
@@ -1201,13 +1353,9 @@ class _NoteCard extends StatelessWidget {
                                     _ => 'Low',
                                   },
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: switch (note.priority) {
-                                      3 => const Color(0xFFE53935),
-                                      2 => const Color(0xFFFB8C00),
-                                      _ => const Color(0xFF00ACC1),
-                                    },
+                                    color: priorityTone(note.priority),
                                   ),
                                 ),
                               ],
@@ -1232,11 +1380,11 @@ class _NoteCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 note.title.isEmpty ? 'Untitled Note' : note.title,
-                maxLines: 1,
+                maxLines: grid ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
-                  fontSize: 15,
+                  fontSize: 16,
                 ),
               ),
               const SizedBox(height: 4),
@@ -1259,15 +1407,19 @@ class _NoteCard extends StatelessWidget {
                     child: Builder(
                       builder: (_) {
                         final rawText = deltaToPlainText(note.content).trim();
-                        final words = rawText.isEmpty
-                            ? 0
-                            : rawText.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+                        final words =
+                            rawText.isEmpty
+                                ? 0
+                                : rawText
+                                    .split(RegExp(r'\s+'))
+                                    .where((w) => w.isNotEmpty)
+                                    .length;
                         return Text(
                           '${_formatNoteDate(note.updatedAt)}${words > 0 ? ' • $words word${words > 1 ? 's' : ''}' : ''}',
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 12,
                             fontWeight: FontWeight.w500,
-                            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
                           overflow: TextOverflow.ellipsis,
                         );
@@ -1293,18 +1445,40 @@ class _NoteCard extends StatelessWidget {
       ),
     );
 
-    if (grid) return card;
     return Dismissible(
       key: ValueKey(note.id),
-      direction: DismissDirection.endToStart,
+      direction:
+          grid ? DismissDirection.endToStart : DismissDirection.horizontal,
       background: Container(
+        color: theme.colorScheme.primaryContainer,
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.only(left: 16),
+        child: Icon(
+          note.pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+          color: theme.colorScheme.onPrimaryContainer,
+        ),
+      ),
+      secondaryBackground: Container(
         color: theme.colorScheme.errorContainer,
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 16),
-        child: Icon(Icons.delete_outline, color: theme.colorScheme.onErrorContainer),
+        child: Icon(
+          Icons.delete_outline,
+          color: theme.colorScheme.onErrorContainer,
+        ),
       ),
+      confirmDismiss: (direction) async {
+        HapticFeedback.mediumImpact();
+        if (direction == DismissDirection.startToEnd) {
+          await provider.togglePin(note);
+          if (context.mounted) {
+            showSuccessSnackBar(context, note.pinned ? 'Unpinned' : 'Pinned');
+          }
+          return false;
+        }
+        return true;
+      },
       onDismissed: (_) {
-        HapticFeedback.lightImpact();
         provider.trash(note);
         if (context.mounted) {
           showActionSnackBar(
@@ -1322,11 +1496,21 @@ class _NoteCard extends StatelessWidget {
   static String _formatNoteDate(DateTime dt) {
     final now = DateTime.now();
     final diff = now.difference(dt);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-    if (diff.inDays < 1 && now.day == dt.day) return 'Today ${DateFormat('h:mm a').format(dt)}';
-    if (diff.inDays < 2 && now.day - dt.day == 1) return 'Yesterday';
-    if (now.year == dt.year) return DateFormat('MMM d').format(dt);
+    if (diff.inMinutes < 1) {
+      return 'Just now';
+    }
+    if (diff.inHours < 1) {
+      return '${diff.inMinutes}m ago';
+    }
+    if (diff.inDays < 1 && now.day == dt.day) {
+      return 'Today ${DateFormat('h:mm a').format(dt)}';
+    }
+    if (diff.inDays < 2 && now.day - dt.day == 1) {
+      return 'Yesterday';
+    }
+    if (now.year == dt.year) {
+      return DateFormat('MMM d').format(dt);
+    }
     return DateFormat('MMM d, y').format(dt);
   }
 }
@@ -1345,6 +1529,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
   late QuillController _controller;
   late TextEditingController _titleController;
   bool _saving = false;
+  bool _isDirty = false;
   String _saveStatus = '';
   Note? _editingNote;
   bool _isExiting = false;
@@ -1368,6 +1553,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     } else {
       _controller = QuillController.basic();
     }
+    _titleController.addListener(_markDirty);
+    _controller.addListener(_markDirty);
+  }
+
+  void _markDirty() {
+    _isDirty = true;
   }
 
   @override
@@ -1448,7 +1639,6 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
         });
       }
     });
-    showSuccessSnackBar(context, 'Note saved');
     Navigator.pop(context);
   }
 
@@ -1552,7 +1742,9 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTheme.sheetRadius),
+        ),
       ),
       builder:
           (sheetCtx) => Padding(
@@ -1601,17 +1793,20 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final Color? noteBg = _editingNote?.color != null
-        ? Color(_editingNote!.color!).withValues(alpha: isDark ? 0.22 : 0.35)
-        : null;
+    final Color? noteBg =
+        _editingNote?.color != null
+            ? Color(
+              _editingNote!.color!,
+            ).withValues(alpha: isDark ? 0.22 : 0.35)
+            : null;
 
     final wordCount = _wordCount(
       jsonEncode(_controller.document.toDelta().toJson()),
     );
     return PopScope(
-      canPop: _isExiting,
+      canPop: _isExiting || !_isDirty,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !_saving) _save();
+        if (!didPop && !_saving && _isDirty) _save();
       },
       child: Scaffold(
         backgroundColor: noteBg,
@@ -1627,14 +1822,20 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
             ),
             style: Theme.of(context).textTheme.titleLarge,
             maxLength: 100,
-            buildCounter: (context, {required currentLength, required isFocused, maxLength}) {
+            buildCounter: (
+              context, {
+              required currentLength,
+              required isFocused,
+              maxLength,
+            }) {
               if (!isFocused) return null;
               return Text(
                 '$currentLength/$maxLength',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: currentLength > 80
-                    ? Theme.of(context).colorScheme.error
-                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                  color:
+                      currentLength > 80
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               );
             },
@@ -1643,7 +1844,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
             IconButton(
               icon: Icon(
                 _editingNote?.favorite == true ? Icons.star : Icons.star_border,
-                color: _editingNote?.favorite == true ? theme.colorScheme.tertiary : null,
+                color:
+                    _editingNote?.favorite == true
+                        ? theme.colorScheme.tertiary
+                        : null,
               ),
               tooltip: 'Favorite',
               onPressed:
@@ -1702,7 +1906,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                       value: 'duplicate',
                       child: Text('Duplicate'),
                     ),
-                    const PopupMenuItem<String>(value: 'share', child: Text('Share')),
+                    const PopupMenuItem<String>(
+                      value: 'share',
+                      child: Text('Share'),
+                    ),
                     PopupMenuItem<String>(
                       value: 'archive',
                       child: Text(
@@ -1818,7 +2025,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                   ),
                 ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   border: Border(
                     top: BorderSide(
@@ -1842,8 +2052,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                           height: 12,
                           child: CircularProgressIndicator(strokeWidth: 1.5),
                         ),
-                      if (_saveStatus == 'Saving...')
-                        const SizedBox(width: 4),
+                      if (_saveStatus == 'Saving...') const SizedBox(width: 4),
                       Text(
                         _saveStatus,
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1856,8 +2065,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                       Flexible(
                         child: Text(
                           'Created: ${DateFormat.yMMMd().add_jm().format(_editingNote!.createdAt)}',
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelSmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
                           ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -1882,9 +2094,6 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
       context: context,
       builder:
           (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
             icon: Icon(
               Icons.delete_outline_rounded,
               color: theme.colorScheme.error,
@@ -1925,5 +2134,3 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
 
   ThemeData get theme => Theme.of(context);
 }
-
-

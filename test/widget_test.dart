@@ -30,22 +30,22 @@ void main() {
   // Mock local_auth platform channel globally to prevent hanging in tests
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
-    const MethodChannel('plugins.flutter.io/local_auth'),
-    (MethodCall methodCall) async {
-      switch (methodCall.method) {
-        case 'canCheckBiometrics':
-          return false;
-        case 'isDeviceSupported':
-          return true;
-        case 'authenticate':
-          return true;
-        case 'getEnrolledBiometrics':
-          return <String>[];
-        default:
-          return null;
-      }
-    },
-  );
+        const MethodChannel('plugins.flutter.io/local_auth'),
+        (MethodCall methodCall) async {
+          switch (methodCall.method) {
+            case 'canCheckBiometrics':
+              return false;
+            case 'isDeviceSupported':
+              return true;
+            case 'authenticate':
+              return true;
+            case 'getEnrolledBiometrics':
+              return <String>[];
+            default:
+              return null;
+          }
+        },
+      );
 
   late MockDatabase mockDb;
   late SharedPreferences testPrefs;
@@ -496,7 +496,10 @@ void main() {
 
   group('LifeScreen', () {
     /// Helper: pump until LifeProvider finishes loading.
-    Future<void> pumpUntilLoaded(WidgetTester tester, LifeProvider provider) async {
+    Future<void> pumpUntilLoaded(
+      WidgetTester tester,
+      LifeProvider provider,
+    ) async {
       int attempts = 0;
       while (provider.loading && attempts < 50) {
         await tester.pump(const Duration(milliseconds: 50));
@@ -625,7 +628,13 @@ void main() {
       await tester.pump();
 
       expect(find.byType(FloatingActionButton), findsOneWidget);
-      expect(find.descendant(of: find.byType(FloatingActionButton), matching: find.byIcon(Icons.add_rounded)), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FloatingActionButton),
+          matching: find.byIcon(Icons.add_rounded),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Shows search and filter buttons', (WidgetTester tester) async {

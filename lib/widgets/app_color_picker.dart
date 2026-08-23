@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_theme.dart';
+
 /// Preset theme & accent colors used consistently across the app.
 const List<Color> appDefaultColorPresets = [
   Colors.blue,
@@ -19,6 +21,26 @@ const List<Color> appDefaultColorPresets = [
   Colors.brown,
   Colors.blueGrey,
   Colors.lightBlue,
+];
+
+/// Accessibility labels parallel to [appDefaultColorPresets].
+const List<String> appDefaultColorPresetNames = [
+  'Blue',
+  'Indigo',
+  'Teal',
+  'Cyan',
+  'Green',
+  'Light Green',
+  'Amber',
+  'Orange',
+  'Deep Orange',
+  'Red',
+  'Pink',
+  'Purple',
+  'Deep Purple',
+  'Brown',
+  'Blue Grey',
+  'Light Blue',
 ];
 
 /// Pastel note presets.
@@ -43,11 +65,13 @@ const List<Color> appNoteColorPresets = [
 class AppCustomColorPickerDialog extends StatefulWidget {
   final Color initialColor;
   final String title;
+  final ValueChanged<Color>? onPreviewChanged;
 
   const AppCustomColorPickerDialog({
     super.key,
     required this.initialColor,
     this.title = 'Custom Color',
+    this.onPreviewChanged,
   });
 
   @override
@@ -65,11 +89,15 @@ class _AppCustomColorPickerDialogState
   void initState() {
     super.initState();
     _hsv = HSVColor.fromColor(widget.initialColor);
-    _hexController.text = widget.initialColor
-        .toARGB32()
-        .toRadixString(16)
-        .substring(2)
-        .toUpperCase();
+    _hexController.text =
+        widget.initialColor
+            .toARGB32()
+            .toRadixString(16)
+            .substring(2)
+            .toUpperCase();
+    _hexController.addListener(() {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -78,17 +106,17 @@ class _AppCustomColorPickerDialogState
     super.dispose();
   }
 
+  bool get _isHexInputValid =>
+      int.tryParse(_hexController.text, radix: 16) != null;
+
   void _updateFromHSV(HSVColor hsv) {
     setState(() {
       _hsv = hsv;
-      final hex = hsv
-          .toColor()
-          .toARGB32()
-          .toRadixString(16)
-          .substring(2)
-          .toUpperCase();
+      final hex =
+          hsv.toColor().toARGB32().toRadixString(16).substring(2).toUpperCase();
       _hexController.text = hex;
     });
+    widget.onPreviewChanged?.call(hsv.toColor());
   }
 
   void _updateFromHex(String hex) {
@@ -99,6 +127,7 @@ class _AppCustomColorPickerDialogState
         setState(() {
           _hsv = HSVColor.fromColor(color);
         });
+        widget.onPreviewChanged?.call(color);
       }
     }
   }
@@ -185,18 +214,21 @@ class _AppCustomColorPickerDialogState
                   );
 
                   return GestureDetector(
-                    onPanStart: (details) => _handleTouch(
-                      details.globalPosition,
-                      Size(boxWidth, boxHeight),
-                    ),
-                    onPanUpdate: (details) => _handleTouch(
-                      details.globalPosition,
-                      Size(boxWidth, boxHeight),
-                    ),
-                    onTapDown: (details) => _handleTouch(
-                      details.globalPosition,
-                      Size(boxWidth, boxHeight),
-                    ),
+                    onPanStart:
+                        (details) => _handleTouch(
+                          details.globalPosition,
+                          Size(boxWidth, boxHeight),
+                        ),
+                    onPanUpdate:
+                        (details) => _handleTouch(
+                          details.globalPosition,
+                          Size(boxWidth, boxHeight),
+                        ),
+                    onTapDown:
+                        (details) => _handleTouch(
+                          details.globalPosition,
+                          Size(boxWidth, boxHeight),
+                        ),
                     child: Container(
                       key: _pickerBoxKey,
                       height: boxHeight,
@@ -212,12 +244,13 @@ class _AppCustomColorPickerDialogState
                           children: [
                             // Base hue
                             Container(
-                              color: HSVColor.fromAHSV(
-                                1,
-                                _hsv.hue,
-                                1,
-                                1,
-                              ).toColor(),
+                              color:
+                                  HSVColor.fromAHSV(
+                                    1,
+                                    _hsv.hue,
+                                    1,
+                                    1,
+                                  ).toColor(),
                             ),
                             // Saturation (White to Transparent)
                             Container(
@@ -277,10 +310,9 @@ class _AppCustomColorPickerDialogState
                 alignment: Alignment.center,
                 children: [
                   Container(
-                    height: 12,
-                    margin: const EdgeInsets.symmetric(horizontal: 16),
+                    height: 24,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(12),
                       gradient: const LinearGradient(
                         colors: [
                           Colors.red,
@@ -296,7 +328,15 @@ class _AppCustomColorPickerDialogState
                   ),
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      trackHeight: 0,
+                      trackHeight: 24,
+                      activeTrackColor: Colors.transparent,
+                      inactiveTrackColor: Colors.transparent,
+                      thumbShape: const RoundSliderThumbShape(
+                        enabledThumbRadius: 12,
+                      ),
+                      overlayShape: const RoundSliderOverlayShape(
+                        overlayRadius: 22,
+                      ),
                       thumbColor: color,
                       overlayColor: color.withValues(alpha: 0.2),
                     ),
@@ -337,14 +377,22 @@ class _AppCustomColorPickerDialogState
                         LengthLimitingTextInputFormatter(6),
                       ],
                       decoration: InputDecoration(
+                        labelText: 'Hex code',
                         hintText: 'HEX CODE',
                         prefixText: '# ',
+                        errorText:
+                            _hexController.text.length == 6 &&
+                                !_isHexInputValid
+                            ? 'Invalid hex code'
+                            : null,
                         border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.inputRadius,
+                          ),
                         ),
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
-                          vertical: 10,
+                          vertical: 14,
                         ),
                       ),
                       style: const TextStyle(
@@ -393,6 +441,7 @@ Future<Color?> showAppColorPickerSheet({
   String? resetSubtitle,
   Color defaultResetColor = Colors.blue,
   VoidCallback? onReset,
+  ValueChanged<Color>? onPreviewChanged,
   List<Color> presets = appDefaultColorPresets,
   bool allowNone = false,
 }) {
@@ -473,8 +522,7 @@ Future<Color?> showAppColorPickerSheet({
                     resetLabel,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  subtitle:
-                      resetSubtitle != null ? Text(resetSubtitle) : null,
+                  subtitle: resetSubtitle != null ? Text(resetSubtitle) : null,
                   onTap: () {
                     HapticFeedback.selectionClick();
                     if (onReset != null) {
@@ -533,63 +581,66 @@ Future<Color?> showAppColorPickerSheet({
                 child: GridView.builder(
                   shrinkWrap: true,
                   itemCount: presets.length + 1,
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 5,
-                        mainAxisSpacing: 16,
-                        crossAxisSpacing: 16,
-                      ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 5,
+                    mainAxisSpacing: 16,
+                    crossAxisSpacing: 16,
+                  ),
                   itemBuilder: (gridCtx, index) {
                     if (index == presets.length) {
                       // Custom Rainbow Gradient Trigger
-                      return GestureDetector(
-                        onTap: () async {
-                          HapticFeedback.selectionClick();
-                          final chosen = await showDialog<Color>(
-                            context: sheetCtx,
-                            builder:
-                                (dialogCtx) => AppCustomColorPickerDialog(
-                                  initialColor:
-                                      currentColor ??
-                                      theme.colorScheme.primary,
-                                  title: 'Custom $title',
+                      return Semantics(
+                        label: 'Open custom color editor',
+                        button: true,
+                        child: GestureDetector(
+                          onTap: () async {
+                            HapticFeedback.selectionClick();
+                            final chosen = await showDialog<Color>(
+                              context: sheetCtx,
+                              builder:
+                                  (dialogCtx) => AppCustomColorPickerDialog(
+                                    initialColor:
+                                        currentColor ?? theme.colorScheme.primary,
+                                    title: 'Custom $title',
+                                    onPreviewChanged: onPreviewChanged,
+                                  ),
+                            );
+                            if (chosen != null && sheetCtx.mounted) {
+                              Navigator.pop(sheetCtx, chosen);
+                            }
+                          },
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const SweepGradient(
+                                colors: [
+                                  Colors.red,
+                                  Colors.yellow,
+                                  Colors.green,
+                                  Colors.cyan,
+                                  Colors.blue,
+                                  Colors.purple,
+                                  Colors.red,
+                                ],
+                              ),
+                              border: Border.all(
+                                color: theme.colorScheme.outlineVariant,
+                                width: 1.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.1),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 2),
                                 ),
-                          );
-                          if (chosen != null && sheetCtx.mounted) {
-                            Navigator.pop(sheetCtx, chosen);
-                          }
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const SweepGradient(
-                              colors: [
-                                Colors.red,
-                                Colors.yellow,
-                                Colors.green,
-                                Colors.cyan,
-                                Colors.blue,
-                                Colors.purple,
-                                Colors.red,
                               ],
                             ),
-                            border: Border.all(
-                              color: theme.colorScheme.outlineVariant,
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.1),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
+                            child: const Center(
+                              child: Icon(
+                                Icons.palette_outlined,
+                                color: Colors.white,
+                                size: 20,
                               ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              Icons.palette_outlined,
-                              color: Colors.white,
-                              size: 20,
                             ),
                           ),
                         ),
@@ -600,47 +651,56 @@ Future<Color?> showAppColorPickerSheet({
                     final isSelected =
                         currentColor != null &&
                         currentColor.toARGB32() == color.toARGB32();
+                    final presetName =
+                        index < appDefaultColorPresetNames.length
+                            ? appDefaultColorPresetNames[index]
+                            : 'color';
 
-                    return GestureDetector(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        Navigator.pop(sheetCtx, color);
-                      },
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color:
-                                isSelected
-                                    ? (color.computeLuminance() > 0.6
-                                        ? Colors.black87
-                                        : Colors.white)
-                                    : theme.colorScheme.outlineVariant
-                                        .withValues(alpha: 0.4),
-                            width: isSelected ? 3 : 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: color.withValues(alpha: 0.35),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
+                    return Semantics(
+                      label: 'Select accent color $presetName',
+                      button: true,
+                      selected: isSelected,
+                      child: GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          Navigator.pop(sheetCtx, color);
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: color,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color:
+                                  isSelected
+                                      ? (color.computeLuminance() > 0.6
+                                          ? Colors.black87
+                                          : Colors.white)
+                                      : theme.colorScheme.outlineVariant
+                                          .withValues(alpha: 0.4),
+                              width: isSelected ? 3 : 1,
                             ),
-                          ],
+                            boxShadow: [
+                              BoxShadow(
+                                color: color.withValues(alpha: 0.35),
+                                blurRadius: 4,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child:
+                              isSelected
+                                  ? Center(
+                                    child: Icon(
+                                      Icons.check_rounded,
+                                      color:
+                                          color.computeLuminance() > 0.6
+                                              ? Colors.black87
+                                              : Colors.white,
+                                      size: 20,
+                                    ),
+                                  )
+                                  : null,
                         ),
-                        child:
-                            isSelected
-                                ? Center(
-                                  child: Icon(
-                                    Icons.check_rounded,
-                                    color:
-                                        color.computeLuminance() > 0.6
-                                            ? Colors.black87
-                                            : Colors.white,
-                                    size: 20,
-                                  ),
-                                )
-                                : null,
                       ),
                     );
                   },

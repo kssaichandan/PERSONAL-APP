@@ -61,20 +61,20 @@ void showSuccessSnackBar(BuildContext context, String message) {
   HapticFeedback.lightImpact();
   final theme = Theme.of(context);
   final isDark = theme.brightness == Brightness.dark;
-  
+
   // Dynamic success color harmonized with surface containers & WCAG contrast
-  final Color containerColor = isDark
-      ? Color.alphaBlend(
-          const Color(0xFF2E7D32).withValues(alpha: 0.28),
-          theme.colorScheme.surfaceContainerHigh,
-        )
-      : Color.alphaBlend(
-          const Color(0xFF4CAF50).withValues(alpha: 0.15),
-          theme.colorScheme.surface,
-        );
-  final Color contentColor = isDark
-      ? const Color(0xFFA5D6A7)
-      : const Color(0xFF1B5E20);
+  final Color containerColor =
+      isDark
+          ? Color.alphaBlend(
+            const Color(0xFF2E7D32).withValues(alpha: 0.28),
+            theme.colorScheme.surfaceContainerHigh,
+          )
+          : Color.alphaBlend(
+            const Color(0xFF4CAF50).withValues(alpha: 0.15),
+            theme.colorScheme.surface,
+          );
+  final Color contentColor =
+      isDark ? const Color(0xFFA5D6A7) : const Color(0xFF1B5E20);
 
   scaffoldMessengerKey.currentState?.hideCurrentSnackBar();
   scaffoldMessengerKey.currentState?.showSnackBar(
@@ -114,10 +114,7 @@ void showSuccessSnackBar(BuildContext context, String message) {
       elevation: 4,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: contentColor.withValues(alpha: 0.35),
-          width: 1,
-        ),
+        side: BorderSide(color: contentColor.withValues(alpha: 0.35), width: 1),
       ),
     ),
   );
@@ -169,4 +166,3 @@ void showActionSnackBar(
 void debugLog(String message) {
   if (kDebugMode) debugPrint(message);
 }
-

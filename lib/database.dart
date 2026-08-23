@@ -97,13 +97,25 @@ class AppDatabase {
             value TEXT NOT NULL
           )
         ''');
-        await db.execute('CREATE INDEX idx_notes_deleted_at ON notes(deleted_at)');
-        await db.execute('CREATE INDEX idx_notes_updated_at ON notes(updated_at)');
+        await db.execute(
+          'CREATE INDEX idx_notes_deleted_at ON notes(deleted_at)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_notes_updated_at ON notes(updated_at)',
+        );
         await db.execute('CREATE INDEX idx_notes_pinned ON notes(pinned)');
-        await db.execute('CREATE INDEX idx_calendar_events_date ON calendar_events(date)');
-        await db.execute('CREATE INDEX idx_habit_logs_habit_id ON habit_logs(habit_id)');
-        await db.execute('CREATE INDEX idx_habit_logs_date ON habit_logs(date)');
-        await db.execute('CREATE INDEX idx_habits_display_order ON habits(display_order)');
+        await db.execute(
+          'CREATE INDEX idx_calendar_events_date ON calendar_events(date)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_habit_logs_habit_id ON habit_logs(habit_id)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_habit_logs_date ON habit_logs(date)',
+        );
+        await db.execute(
+          'CREATE INDEX idx_habits_display_order ON habits(display_order)',
+        );
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 3) {

@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart' show ConflictAlgorithm;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../database.dart';
+import '../theme/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 import 'settings_provider.dart';
 import '../services/notification_service.dart';
@@ -86,24 +88,29 @@ class CalendarEvent {
             : null,
   );
 
+  static const _unset = Object();
+
   CalendarEvent copyWith({
     int? id,
     String? title,
     DateTime? date,
-    String? time,
+    Object? time = _unset,
     String? notes,
     String? category,
     String? recurrence,
-    DateTime? recurrenceEnd,
+    Object? recurrenceEnd = _unset,
   }) => CalendarEvent(
     id: id ?? this.id,
     title: title ?? this.title,
     date: date ?? this.date,
-    time: time ?? this.time,
+    time: time == _unset ? this.time : time as String?,
     notes: notes ?? this.notes,
     category: category ?? this.category,
     recurrence: recurrence ?? this.recurrence,
-    recurrenceEnd: recurrenceEnd ?? this.recurrenceEnd,
+    recurrenceEnd:
+        recurrenceEnd == _unset
+            ? this.recurrenceEnd
+            : recurrenceEnd as DateTime?,
   );
 }
 
@@ -113,6 +120,7 @@ class CalendarProvider extends ChangeNotifier {
   DateTime _currentMonth = DateTime(DateTime.now().year, DateTime.now().month);
   DateTime _selectedDate = DateTime.now();
   bool _loading = true;
+  bool _everLoaded = false;
   String? _error;
   String _searchQuery = '';
   String _categoryFilter = 'all';
@@ -121,6 +129,7 @@ class CalendarProvider extends ChangeNotifier {
   DateTime get currentMonth => _currentMonth;
   DateTime get selectedDate => _selectedDate;
   bool get loading => _loading;
+  bool get everLoaded => _everLoaded;
   String? get error => _error;
   String get searchQuery => _searchQuery;
   String get categoryFilter => _categoryFilter;
@@ -196,14 +205,39 @@ class CalendarProvider extends ChangeNotifier {
   }
 
   List<CalendarEvent> eventsForDay(DateTime day) =>
-      filteredEvents
-          .where(
-            (e) =>
-                e.date.year == day.year &&
-                e.date.month == day.month &&
-                e.date.day == day.day,
-          )
-          .toList();
+      filteredEvents.where((e) => _occursOnDay(e, day)).toList();
+
+  bool _occursOnDay(CalendarEvent e, DateTime day) {
+    if (e.date.year == day.year &&
+        e.date.month == day.month &&
+        e.date.day == day.day) {
+      return true;
+    }
+    final rec = e.recurrence;
+    switch (rec) {
+      case 'daily':
+      case 'weekly':
+      case 'monthly':
+        break;
+      default:
+        return false;
+    }
+    final start = DateTime.utc(e.date.year, e.date.month, e.date.day);
+    final target = DateTime.utc(day.year, day.month, day.day);
+    if (target.isBefore(start)) return false;
+    final end = e.recurrenceEnd;
+    if (end != null &&
+        target.isAfter(DateTime.utc(end.year, end.month, end.day))) {
+      return false;
+    }
+    final diff = target.difference(start).inDays;
+    return switch (rec) {
+      'daily' => true,
+      'weekly' => diff % 7 == 0,
+      'monthly' => day.day == e.date.day,
+      _ => false,
+    };
+  }
 
   Future<void> load() async {
     _loading = true;
@@ -211,22 +245,34 @@ class CalendarProvider extends ChangeNotifier {
     notifyListeners();
     try {
       final db = await AppDatabase.instance.database;
-      final start = DateFormat('yyyy-MM-dd').format(_currentMonth);
-      final end = DateFormat(
-        'yyyy-MM-dd',
-      ).format(DateTime(_currentMonth.year, _currentMonth.month + 1, 0));
-      final maps = await db.query(
-        'calendar_events',
-        where: 'date >= ? AND date <= ?',
-        whereArgs: [start, end],
-        orderBy: 'date, time',
-      );
+      // Load all events so search, agenda, and cross-month views work.
+      // Personal datasets are small (<1k rows) so this is faster than
+      // per-month queries and prevents stale-filter UX bugs.
+      final maps = await db.query('calendar_events', orderBy: 'date, time');
       _events = maps.map((m) => CalendarEvent.fromMap(m)).toList();
+      _everLoaded = true;
     } catch (e) {
       _error = 'Failed to load events';
     }
     _loading = false;
     notifyListeners();
+  }
+
+  /// Events with any occurrence in the current visible month — used by month grid.
+  List<CalendarEvent> get monthEvents {
+    final first = DateTime(_currentMonth.year, _currentMonth.month, 1);
+    final daysInMonth =
+        DateTime(_currentMonth.year, _currentMonth.month + 1, 0).day;
+    bool hasOccurrence(CalendarEvent e) {
+      for (int i = 0; i < daysInMonth; i++) {
+        if (_occursOnDay(e, DateTime(first.year, first.month, i + 1))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    return filteredEvents.where(hasOccurrence).toList();
   }
 
   Future<void> _scheduleAllFutureEvents() async {
@@ -317,12 +363,19 @@ class CalendarProvider extends ChangeNotifier {
         );
         await _scheduleEventNotification(event.copyWith(id: id));
       } else {
-        await db.update(
+        final updated = await db.update(
           'calendar_events',
           event.toMap(),
           where: 'id = ?',
           whereArgs: [event.id],
         );
+        if (updated == 0 && event.id != null) {
+          await db.insert(
+            'calendar_events',
+            event.toMap(),
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
         _cancelEventNotification(event.id!);
         await _scheduleEventNotification(event);
       }
@@ -527,7 +580,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             );
           }
 
-          if (provider.loading) {
+          if (provider.loading && !provider.everLoaded) {
             return const Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -545,6 +598,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
           return Column(
             children: [
+              if (provider.loading)
+                const LinearProgressIndicator(minHeight: 2),
               if (provider.searchQuery.isNotEmpty ||
                   provider.categoryFilter != 'all')
                 AnimatedContainer(
@@ -578,19 +633,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                         ),
                       ),
-                      GestureDetector(
-                        onTap: () {
+                      IconButton(
+                        icon: Icon(
+                          Icons.cancel_rounded,
+                          size: 20,
+                          color: theme.colorScheme.primary,
+                        ),
+                        tooltip: 'Clear filters',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
+                        onPressed: () {
                           HapticFeedback.selectionClick();
                           provider.clearSearch();
                           provider.clearCategoryFilter();
                           _searchController.clear();
                           setState(() => _showSearch = false);
                         },
-                        child: Icon(
-                          Icons.cancel_rounded,
-                          size: 16,
-                          color: theme.colorScheme.primary,
-                        ),
                       ),
                     ],
                   ),
@@ -603,7 +663,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   vertical: 6,
                 ),
                 child: Container(
-                  height: 40,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: theme.colorScheme.surfaceContainerHighest.withValues(
                       alpha: 0.5,
@@ -653,43 +713,50 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
 
-              _MonthHeader(provider: provider),
+              _MonthHeader(provider: provider, viewMode: _viewMode),
 
               Expanded(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  transitionBuilder: (child, animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: ScaleTransition(
-                        scale: Tween<double>(
-                          begin: 0.98,
-                          end: 1.0,
-                        ).animate(animation),
-                        child: child,
+                child: GestureDetector(
+                  onHorizontalDragEnd: (details) {
+                    final dx = details.velocity.pixelsPerSecond.dx;
+                    if (dx.abs() < 250) return;
+                    _handleSwipeNavigation(provider, dx < 0);
+                  },
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    transitionBuilder: (child, animation) {
+                      return FadeTransition(
+                        opacity: animation,
+                        child: ScaleTransition(
+                          scale: Tween<double>(
+                            begin: 0.98,
+                            end: 1.0,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
+                    child: switch (_viewMode) {
+                      CalendarViewMode.month => _MonthViewContent(
+                        key: const ValueKey('month_view'),
+                        provider: provider,
+                        weekStartsMonday: weekStartsMonday,
                       ),
-                    );
-                  },
-                  child: switch (_viewMode) {
-                    CalendarViewMode.month => _MonthViewContent(
-                      key: const ValueKey('month_view'),
-                      provider: provider,
-                      weekStartsMonday: weekStartsMonday,
-                    ),
-                    CalendarViewMode.week => _WeekViewContent(
-                      key: const ValueKey('week_view'),
-                      provider: provider,
-                      weekStartsMonday: weekStartsMonday,
-                    ),
-                    CalendarViewMode.day => _DayViewContent(
-                      key: const ValueKey('day_view'),
-                      provider: provider,
-                    ),
-                    CalendarViewMode.agenda => _AgendaViewContent(
-                      key: const ValueKey('agenda_view'),
-                      provider: provider,
-                    ),
-                  },
+                      CalendarViewMode.week => _WeekViewContent(
+                        key: const ValueKey('week_view'),
+                        provider: provider,
+                        weekStartsMonday: weekStartsMonday,
+                      ),
+                      CalendarViewMode.day => _DayViewContent(
+                        key: const ValueKey('day_view'),
+                        provider: provider,
+                      ),
+                      CalendarViewMode.agenda => _AgendaViewContent(
+                        key: const ValueKey('agenda_view'),
+                        provider: provider,
+                      ),
+                    },
+                  ),
                 ),
               ),
             ],
@@ -711,6 +778,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
         },
       ),
     );
+  }
+
+  void _handleSwipeNavigation(CalendarProvider provider, bool forward) {
+    HapticFeedback.selectionClick();
+    switch (_viewMode) {
+      case CalendarViewMode.month:
+        if (forward) {
+          provider.nextMonth();
+        } else {
+          provider.previousMonth();
+        }
+      case CalendarViewMode.week:
+        final delta = Duration(days: forward ? 7 : -7);
+        provider.setSelectedDate(provider.selectedDate.add(delta));
+      case CalendarViewMode.day:
+        final delta = Duration(days: forward ? 1 : -1);
+        provider.setSelectedDate(provider.selectedDate.add(delta));
+      case CalendarViewMode.agenda:
+        break;
+    }
   }
 
   void _showEventEditor(
@@ -749,7 +836,7 @@ class _ViewSegmentTab extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.all(3),
+          margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
           decoration: BoxDecoration(
             color: isSelected ? theme.colorScheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(17),
@@ -800,7 +887,8 @@ class _ViewSegmentTab extends StatelessWidget {
 
 class _MonthHeader extends StatelessWidget {
   final CalendarProvider provider;
-  const _MonthHeader({required this.provider});
+  final CalendarViewMode viewMode;
+  const _MonthHeader({required this.provider, required this.viewMode});
 
   @override
   Widget build(BuildContext context) {
@@ -811,38 +899,87 @@ class _MonthHeader extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
-            child: Text(
-              DateFormat('MMMM yyyy').format(provider.currentMonth),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                letterSpacing: -0.5,
-              ),
-              overflow: TextOverflow.ellipsis,
+            child:
+                viewMode == CalendarViewMode.agenda
+                    ? Text(
+                      'Upcoming',
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.5,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    )
+                    : Text(
+                      DateFormat('MMMM yyyy').format(provider.currentMonth),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.5,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+          ),
+          if (viewMode != CalendarViewMode.agenda)
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.chevron_left_rounded, size: 22),
+                  tooltip: switch (viewMode) {
+                    CalendarViewMode.day => 'Previous day',
+                    CalendarViewMode.week => 'Previous week',
+                    _ => 'Previous month',
+                  },
+                  style: const ButtonStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    switch (viewMode) {
+                      case CalendarViewMode.day:
+                        provider.setSelectedDate(
+                          provider.selectedDate.subtract(
+                            const Duration(days: 1),
+                          ),
+                        );
+                      case CalendarViewMode.week:
+                        provider.setSelectedDate(
+                          provider.selectedDate.subtract(
+                            const Duration(days: 7),
+                          ),
+                        );
+                      default:
+                        provider.previousMonth();
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  icon: const Icon(Icons.chevron_right_rounded, size: 22),
+                  tooltip: switch (viewMode) {
+                    CalendarViewMode.day => 'Next day',
+                    CalendarViewMode.week => 'Next week',
+                    _ => 'Next month',
+                  },
+                  style: const ButtonStyle(
+                    minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.lightImpact();
+                    switch (viewMode) {
+                      case CalendarViewMode.day:
+                        provider.setSelectedDate(
+                          provider.selectedDate.add(const Duration(days: 1)),
+                        );
+                      case CalendarViewMode.week:
+                        provider.setSelectedDate(
+                          provider.selectedDate.add(const Duration(days: 7)),
+                        );
+                      default:
+                        provider.nextMonth();
+                    }
+                  },
+                ),
+              ],
             ),
-          ),
-          Row(
-            children: [
-              IconButton.filledTonal(
-                icon: const Icon(Icons.chevron_left_rounded, size: 22),
-                tooltip: 'Previous month',
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  provider.previousMonth();
-                },
-              ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                icon: const Icon(Icons.chevron_right_rounded, size: 22),
-                tooltip: 'Next month',
-                visualDensity: VisualDensity.compact,
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  provider.nextMonth();
-                },
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -874,7 +1011,7 @@ class _DayNamesHeader extends StatelessWidget {
                       fontWeight: FontWeight.bold,
                       color:
                           isWeekend
-                              ? theme.colorScheme.primary.withValues(alpha: 0.8)
+                              ? theme.colorScheme.primary
                               : theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
@@ -1026,12 +1163,15 @@ class _MonthGrid extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final double circleSize = (constraints.maxHeight * 0.62).clamp(22.0, 32.0);
+            final double circleSize = (constraints.maxHeight * 0.62).clamp(
+              22.0,
+              32.0,
+            );
             final double fontSize = (circleSize * 0.45).clamp(11.0, 14.0);
             return Container(
               margin: const EdgeInsets.all(1.5),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 border:
                     isSelected
                         ? Border.all(color: theme.colorScheme.primary, width: 2)
@@ -1080,9 +1220,7 @@ class _MonthGrid extends StatelessWidget {
                                     ? theme.colorScheme.onPrimary
                                     : (isCurrentMonth
                                         ? theme.colorScheme.onSurface
-                                        : theme.colorScheme.outline.withValues(
-                                          alpha: 0.5,
-                                        )),
+                                        : theme.colorScheme.onSurfaceVariant),
                           ),
                         ),
                       ),
@@ -1185,7 +1323,8 @@ class _WeekViewContent extends StatelessWidget {
                 weekDays.map((date) {
                   final isSelected = DateUtils.isSameDay(date, selected);
                   final isToday = DateUtils.isSameDay(date, DateTime.now());
-                  final hasEvents = provider.eventsForDay(date).isNotEmpty;
+                  final cellEvents = provider.eventsForDay(date);
+                  final hasEvents = cellEvents.isNotEmpty;
 
                   return Expanded(
                     child: GestureDetector(
@@ -1203,7 +1342,8 @@ class _WeekViewContent extends StatelessWidget {
                                       ? theme.colorScheme.primaryContainer
                                           .withValues(alpha: 0.5)
                                       : Colors.transparent),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.buttonRadius),
                         ),
                         child: Column(
                           children: [
@@ -1231,18 +1371,39 @@ class _WeekViewContent extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Container(
-                              width: 4,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color:
-                                    hasEvents
-                                        ? (isSelected
-                                            ? theme.colorScheme.onPrimary
-                                            : theme.colorScheme.primary)
-                                        : Colors.transparent,
-                              ),
+                            SizedBox(
+                              height: 4.5,
+                              child:
+                                  hasEvents
+                                      ? Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children:
+                                            cellEvents.take(3).map((e) {
+                                              return Container(
+                                                width: 4.5,
+                                                height: 4.5,
+                                                margin:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 1,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      isSelected
+                                                          ? theme
+                                                              .colorScheme
+                                                              .onPrimary
+                                                          : _categoryColor(
+                                                            e.category,
+                                                            theme,
+                                                          ),
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              );
+                                            }).toList(),
+                                      )
+                                      : null,
                             ),
                           ],
                         ),
@@ -1264,15 +1425,42 @@ class _WeekViewContent extends StatelessWidget {
   }
 }
 
-class _DayViewContent extends StatelessWidget {
+class _DayViewContent extends StatefulWidget {
   final CalendarProvider provider;
   const _DayViewContent({super.key, required this.provider});
 
   @override
+  State<_DayViewContent> createState() => _DayViewContentState();
+}
+
+class _DayViewContentState extends State<_DayViewContent> {
+  static const double _hourRowExtent = 56.0;
+  late final ScrollController _scrollController;
+
+  @override
+  void initState() {
+    super.initState();
+    final startHour = ((DateTime.now().hour - 1).clamp(0, 23)).toDouble();
+    _scrollController = ScrollController(
+      initialScrollOffset: startHour * _hourRowExtent,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final day = provider.selectedDate;
-    final events = provider.eventsForDay(day);
+    final day = widget.provider.selectedDate;
+    final events = widget.provider.eventsForDay(day);
+    final allDayEvents = events.where((e) => e.time == null).toList();
+    final timedEvents = events.where((e) => e.time != null).toList();
+    final now = DateTime.now();
+    final viewingToday = DateUtils.isSameDay(day, now);
 
     return Column(
       children: [
@@ -1301,15 +1489,81 @@ class _DayViewContent extends StatelessWidget {
             ],
           ),
         ),
+        if (allDayEvents.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: Card(
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                side: BorderSide(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.4,
+                  ),
+                ),
+              ),
+              color: theme.colorScheme.surfaceContainerLow,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.event_rounded,
+                          size: 14,
+                          color: theme.colorScheme.outline,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'All-day',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.outline,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ...allDayEvents.map((e) {
+                    final catColor = _categoryColor(e.category, theme);
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(_categoryIcon(e.category), color: catColor),
+                      title: Text(
+                        e.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text(e.category),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        showModalBottomSheet(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (_) => EventEditor(event: e),
+                        );
+                      },
+                    );
+                  }),
+                  const SizedBox(height: 4),
+                ],
+              ),
+            ),
+          ),
         Expanded(
           child: ListView.builder(
+            controller: _scrollController,
             itemCount: 24,
             padding: const EdgeInsets.symmetric(vertical: 8),
             itemBuilder: (context, hour) {
               final hourFormatted = '${hour.toString().padLeft(2, '0')}:00';
               final hourEvents =
-                  events.where((e) {
-                    if (e.time == null) return hour == 9;
+                  timedEvents.where((e) {
                     final h = int.tryParse(e.time!.split(':')[0]);
                     return h == hour;
                   }).toList();
@@ -1332,92 +1586,143 @@ class _DayViewContent extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Container(
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: theme.colorScheme.outlineVariant
-                                  .withValues(alpha: 0.5),
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: _hourRowExtent,
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(
+                                    color: theme.colorScheme.outlineVariant
+                                        .withValues(alpha: 0.5),
+                                  ),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children:
+                                    hourEvents.map((e) {
+                                      final catColor = _categoryColor(
+                                        e.category,
+                                        theme,
+                                      );
+                                      return Card(
+                                        elevation: 1,
+                                        margin: const EdgeInsets.only(
+                                          bottom: 6,
+                                          right: 16,
+                                          top: 4,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppTheme.cardRadius,
+                                          ),
+                                          side: BorderSide(
+                                            color: catColor.withValues(
+                                              alpha: 0.5,
+                                            ),
+                                          ),
+                                        ),
+                                        color: catColor.withValues(alpha: 0.1),
+                                        child: ListTile(
+                                          dense: true,
+                                          leading: Icon(
+                                            _categoryIcon(e.category),
+                                            color: catColor,
+                                          ),
+                                          title: Text(
+                                            e.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          subtitle: Text(
+                                            [
+                                              if (e.time != null) e.time!,
+                                              e.category,
+                                            ].join(' · '),
+                                          ),
+                                          trailing: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              IconButton(
+                                                icon: const Icon(
+                                                  Icons.edit_rounded,
+                                                  size: 18,
+                                                ),
+                                                tooltip: 'Edit event',
+                                                onPressed: () {
+                                                  HapticFeedback.selectionClick();
+                                                  showModalBottomSheet(
+                                                    context: context,
+                                                    isScrollControlled: true,
+                                                    backgroundColor:
+                                                        Colors.transparent,
+                                                    builder:
+                                                        (_) => EventEditor(
+                                                          event: e,
+                                                        ),
+                                                  );
+                                                },
+                                              ),
+                                              IconButton(
+                                                icon: Icon(
+                                                  Icons.delete_outline_rounded,
+                                                  size: 18,
+                                                  color: theme
+                                                      .colorScheme
+                                                      .error
+                                                      .withValues(alpha: 0.8),
+                                                ),
+                                                tooltip: 'Delete event',
+                                                onPressed: () {
+                                                  HapticFeedback.lightImpact();
+                                                  _confirmDeleteEvent(
+                                                    context,
+                                                    widget.provider,
+                                                    e,
+                                                  );
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                              ),
                             ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children:
-                              hourEvents.map((e) {
-                                final catColor = _categoryColor(
-                                  e.category,
-                                  theme,
-                                );
-                                return Card(
-                                  elevation: 1,
-                                  margin: const EdgeInsets.only(
-                                    bottom: 6,
-                                    right: 16,
-                                    top: 4,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    side: BorderSide(
-                                      color: catColor.withValues(alpha: 0.5),
+                          if (viewingToday && hour == now.hour)
+                            Positioned(
+                              left: 0,
+                              right: 16,
+                              top: _hourRowExtent * now.minute / 60 - 1,
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 7,
+                                    height: 7,
+                                    decoration: BoxDecoration(
+                                      color: theme.colorScheme.error,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
-                                  color: catColor.withValues(alpha: 0.1),
-                                  child: ListTile(
-                                    dense: true,
-                                    leading: Icon(
-                                      _categoryIcon(e.category),
-                                      color: catColor,
-                                    ),
-                                    title: Text(
-                                      e.title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    subtitle: Text(
-                                      [
-                                        if (e.time != null) e.time!,
-                                        e.category,
-                                      ].join(' · '),
-                                    ),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(
-                                            Icons.edit_rounded,
-                                            size: 18,
-                                          ),
-                                          tooltip: 'Edit event',
-                                          onPressed: () {
-                                            HapticFeedback.selectionClick();
-                                            showModalBottomSheet(
-                                              context: context,
-                                              isScrollControlled: true,
-                                              backgroundColor: Colors.transparent,
-                                              builder: (_) => EventEditor(event: e),
-                                            );
-                                          },
-                                        ),
-                                        IconButton(
-                                          icon: Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: theme.colorScheme.error.withValues(alpha: 0.8),
-                                          ),
-                                          tooltip: 'Delete event',
-                                          onPressed: () {
-                                            HapticFeedback.lightImpact();
-                                            _confirmDeleteEvent(context, provider, e);
-                                          },
-                                        ),
-                                      ],
+                                  Expanded(
+                                    child: Container(
+                                      height: 2,
+                                      color: theme.colorScheme.error,
                                     ),
                                   ),
-                                );
-                              }).toList(),
-                        ),
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ],
@@ -1561,7 +1866,8 @@ class _AgendaTimelineList extends StatelessWidget {
                     background: Container(
                       decoration: BoxDecoration(
                         color: theme.colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.cardRadius),
                       ),
                       alignment: Alignment.centerRight,
                       padding: const EdgeInsets.only(right: 16),
@@ -1584,10 +1890,12 @@ class _AgendaTimelineList extends StatelessWidget {
                     },
                     child: Material(
                       color: theme.colorScheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.cardRadius),
                       elevation: 0,
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.cardRadius),
                         onTap: () {
                           HapticFeedback.selectionClick();
                           showModalBottomSheet(
@@ -1600,11 +1908,11 @@ class _AgendaTimelineList extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.cardRadius),
                             border: Border.all(
-                              color: theme.colorScheme.outlineVariant.withValues(
-                                alpha: 0.4,
-                              ),
+                              color: theme.colorScheme.outlineVariant
+                                  .withValues(alpha: 0.4),
                             ),
                           ),
                           child: Column(
@@ -1615,8 +1923,12 @@ class _AgendaTimelineList extends StatelessWidget {
                                   Expanded(
                                     child: Text(
                                       e.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleMedium
-                                          ?.copyWith(fontWeight: FontWeight.bold),
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
                                     ),
                                   ),
                                   Container(
@@ -1676,9 +1988,10 @@ class _AgendaTimelineList extends StatelessWidget {
                                     const SizedBox(width: 4),
                                     Text(
                                       e.recurrence.capitalize(),
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: theme.colorScheme.outline,
-                                      ),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: theme.colorScheme.outline,
+                                          ),
                                     ),
                                   ],
                                 ],
@@ -1744,7 +2057,7 @@ class _AgendaEventCard extends StatelessWidget {
           elevation: 0,
           margin: const EdgeInsets.only(bottom: 8),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.cardRadius),
             side: BorderSide(
               color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
             ),
@@ -1760,6 +2073,8 @@ class _AgendaEventCard extends StatelessWidget {
             ),
             title: Text(
               event.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             subtitle: Text(
@@ -2068,7 +2383,7 @@ class _EventEditorState extends State<EventEditor> {
       setState(() => _titleError = 'Title is too long');
       return;
     }
-    HapticFeedback.mediumImpact();
+    HapticFeedback.selectionClick();
     final provider = context.read<CalendarProvider>();
     final event = CalendarEvent(
       id: widget.event?.id,
@@ -2085,7 +2400,9 @@ class _EventEditorState extends State<EventEditor> {
     );
     await provider.save(event);
     if (!mounted) return;
+    final isNew = widget.event == null;
     Navigator.pop(context);
+    showSuccessSnackBar(context, isNew ? 'Event added' : 'Event updated');
   }
 
   void _confirmDelete() {
@@ -2180,7 +2497,9 @@ class _EventEditorState extends State<EventEditor> {
         child: Container(
           decoration: BoxDecoration(
             color: theme.colorScheme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppTheme.sheetRadius),
+            ),
           ),
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom + 16,
@@ -2220,24 +2539,10 @@ class _EventEditorState extends State<EventEditor> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.event != null)
-                            IconButton(
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                color: theme.colorScheme.error,
-                              ),
-                              tooltip: 'Delete event',
-                              onPressed: _confirmDelete,
-                            ),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            tooltip: 'Close',
-                            onPressed: () => Navigator.pop(context),
-                          ),
-                        ],
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        tooltip: 'Close',
+                        onPressed: () => Navigator.pop(context),
                       ),
                     ],
                   ),
@@ -2288,7 +2593,9 @@ class _EventEditorState extends State<EventEditor> {
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(
+                                        AppTheme.buttonRadius,
+                                      ),
                                     ),
                                   ),
                                   onPressed: _pickDate,
@@ -2312,7 +2619,9 @@ class _EventEditorState extends State<EventEditor> {
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
+                                      borderRadius: BorderRadius.circular(
+                                        AppTheme.buttonRadius,
+                                      ),
                                     ),
                                   ),
                                   onPressed: _pickTime,
@@ -2375,11 +2684,13 @@ class _EventEditorState extends State<EventEditor> {
                                 shape: BoxShape.circle,
                               ),
                             ),
-                            label: Text(cat),
-                            selectedColor: color.withValues(alpha: 0.2),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                             label: Text(cat),
+                             selectedColor: color.withValues(alpha: 0.2),
+                             shape: RoundedRectangleBorder(
+                               borderRadius: BorderRadius.circular(
+                                 AppTheme.chipRadius,
+                               ),
+                             ),
                             onSelected: (selected) {
                               if (selected) {
                                 HapticFeedback.selectionClick();
@@ -2412,7 +2723,9 @@ class _EventEditorState extends State<EventEditor> {
                             selected: isSelected,
                             label: Text(label),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.chipRadius,
+                              ),
                             ),
                             onSelected: (selected) {
                               if (selected) {
@@ -2435,7 +2748,9 @@ class _EventEditorState extends State<EventEditor> {
                       ),
                       style: OutlinedButton.styleFrom(
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.buttonRadius,
+                          ),
                         ),
                       ),
                       onPressed: _pickRecurrenceEnd,
@@ -2483,7 +2798,9 @@ class _EventEditorState extends State<EventEditor> {
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               side: BorderSide(
-                                color: theme.colorScheme.error.withValues(alpha: 0.5),
+                                color: theme.colorScheme.error.withValues(
+                                  alpha: 0.5,
+                                ),
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),

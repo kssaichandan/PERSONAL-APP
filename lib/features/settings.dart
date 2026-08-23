@@ -12,6 +12,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../database.dart';
 import '../utils/snackbar_utils.dart';
+import '../theme/app_theme.dart';
 import '../widgets/app_color_picker.dart';
 import '../features/settings_provider.dart';
 import '../features/onboarding.dart';
@@ -30,7 +31,12 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: Text('Settings', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+        title: Text(
+          'Settings',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ),
       body: SafeArea(
         top: false,
@@ -58,9 +64,7 @@ class SettingsScreen extends StatelessWidget {
 class _SettingsSectionCard extends StatelessWidget {
   final Widget child;
 
-  const _SettingsSectionCard({
-    required this.child,
-  });
+  const _SettingsSectionCard({required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -69,16 +73,13 @@ class _SettingsSectionCard extends StatelessWidget {
       color: theme.colorScheme.surface,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         side: BorderSide(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
           width: 1,
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: child,
-      ),
+      child: Padding(padding: const EdgeInsets.all(16), child: child),
     );
   }
 }
@@ -109,7 +110,7 @@ class _SectionHeader extends StatelessWidget {
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.bold,
               letterSpacing: 1.1,
-              color: theme.colorScheme.primary,
+              color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -146,7 +147,7 @@ class _AppearanceSection extends StatelessWidget {
             title: 'Appearance',
           ),
           const SizedBox(height: 4),
-          
+
           // Theme Segmented Preview Cards
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 8),
@@ -167,8 +168,10 @@ class _AppearanceSection extends StatelessWidget {
                   isSelected: settings.themeMode == ThemeMode.light,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    settings.setThemeMode(ThemeMode.light);
-                    showSuccessSnackBar(context, 'Light theme applied');
+                    if (settings.themeMode != ThemeMode.light) {
+                      settings.setThemeMode(ThemeMode.light);
+                      showSuccessSnackBar(context, 'Light theme applied');
+                    }
                   },
                 ),
               ),
@@ -181,8 +184,10 @@ class _AppearanceSection extends StatelessWidget {
                   isSelected: settings.themeMode == ThemeMode.dark,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    settings.setThemeMode(ThemeMode.dark);
-                    showSuccessSnackBar(context, 'Dark theme applied');
+                    if (settings.themeMode != ThemeMode.dark) {
+                      settings.setThemeMode(ThemeMode.dark);
+                      showSuccessSnackBar(context, 'Dark theme applied');
+                    }
                   },
                 ),
               ),
@@ -195,8 +200,10 @@ class _AppearanceSection extends StatelessWidget {
                   isSelected: settings.themeMode == ThemeMode.system,
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    settings.setThemeMode(ThemeMode.system);
-                    showSuccessSnackBar(context, 'System theme applied');
+                    if (settings.themeMode != ThemeMode.system) {
+                      settings.setThemeMode(ThemeMode.system);
+                      showSuccessSnackBar(context, 'System theme applied');
+                    }
                   },
                 ),
               ),
@@ -222,7 +229,11 @@ class _AppearanceSection extends StatelessWidget {
                               color: settings.colorSeed.withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(Icons.palette_rounded, color: settings.colorSeed, size: 20),
+                            child: Icon(
+                              Icons.palette_rounded,
+                              color: settings.colorSeed,
+                              size: 20,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -231,39 +242,57 @@ class _AppearanceSection extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    const Text(
+                                    Text(
                                       'Accent Color Theme',
-                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: settings.colorSeed.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: settings.colorSeed.withValues(alpha: 0.4)),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 8,
-                                            height: 8,
-                                            decoration: BoxDecoration(
-                                              color: settings.colorSeed,
-                                              shape: BoxShape.circle,
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: settings.colorSeed
+                                                .withValues(alpha: 0.15),
+                                            borderRadius:
+                                                BorderRadius.circular(
+                                                  AppTheme.chipRadius,
+                                                ),
+                                            border: Border.all(
+                                              color: settings.colorSeed
+                                                  .withValues(alpha: 0.4),
                                             ),
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            '#${settings.colorSeed.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.bold,
-                                              color: settings.colorSeed,
-                                            ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 8,
+                                                height: 8,
+                                                decoration: BoxDecoration(
+                                                  color: settings.colorSeed,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                '#${settings.colorSeed.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: settings.colorSeed,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -293,74 +322,81 @@ class _AppearanceSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
-              // Horizontal Quick Color Palette Strip
+              // Horizontal Quick Color Palette Strip — unified with appDefaultColorPresets
               SizedBox(
                 height: 48,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
-                  children: [
-                    Colors.blue,
-                    Colors.indigo,
-                    Colors.teal,
-                    Colors.cyan,
-                    Colors.green,
-                    Colors.amber,
-                    Colors.orange,
-                    Colors.deepOrange,
-                    Colors.red,
-                    Colors.purple,
-                    Colors.pink,
-                  ].map((color) {
-                    final isSelected = settings.colorSeed.toARGB32() == color.toARGB32();
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          settings.setColorSeed(color);
-                          showSuccessSnackBar(context, 'Accent theme color saved');
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: isSelected ? theme.colorScheme.onSurface : Colors.transparent,
-                              width: isSelected ? 3 : 0,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: color.withValues(alpha: isSelected ? 0.5 : 0.2),
-                                blurRadius: isSelected ? 10 : 4,
-                                spreadRadius: isSelected ? 2 : 0,
+                  children:
+                      appDefaultColorPresets.map((color) {
+                        final isSelected =
+                            settings.colorSeed.toARGB32() == color.toARGB32();
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 10),
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              settings.setColorSeed(color);
+                            },
+                            child: SizedBox(
+                              width: 52,
+                              height: 48,
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color:
+                                          isSelected
+                                              ? theme.colorScheme.onSurface
+                                              : Colors.transparent,
+                                      width: isSelected ? 3 : 0,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: color.withValues(
+                                          alpha: isSelected ? 0.5 : 0.2,
+                                        ),
+                                        blurRadius: isSelected ? 10 : 4,
+                                        spreadRadius: isSelected ? 2 : 0,
+                                      ),
+                                    ],
+                                  ),
+                                  child:
+                                      isSelected
+                                          ? Icon(
+                                            Icons.check_rounded,
+                                            color:
+                                                color.computeLuminance() > 0.5
+                                                    ? Colors.black87
+                                                    : Colors.white,
+                                            size: 20,
+                                          )
+                                          : null,
+                                ),
                               ),
-                            ],
+                            ),
                           ),
-                          child: isSelected
-                              ? Icon(
-                                  Icons.check_rounded,
-                                  color: color.computeLuminance() > 0.5 ? Colors.black87 : Colors.white,
-                                  size: 20,
-                                )
-                              : null,
-                        ),
-                      ),
-                    );
-                  }).toList(),
+                        );
+                      }).toList(),
                 ),
               ),
             ],
           ),
           const Divider(height: 16, indent: 4, endIndent: 4),
-          
+
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             secondary: const Icon(Icons.calendar_view_week_rounded),
-            title: const Text('Week starts Monday', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Week starts Monday',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text(
               'Calendar week starts on Monday instead of Sunday',
             ),
@@ -375,7 +411,7 @@ class _AppearanceSection extends StatelessWidget {
             },
           ),
           const Divider(height: 16, indent: 4, endIndent: 4),
-          
+
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: Icon(
@@ -407,28 +443,35 @@ class _AppearanceSection extends StatelessWidget {
     final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        icon: Icon(Icons.restart_alt_rounded, color: theme.colorScheme.error, size: 36),
-        title: const Text('Reset All Settings'),
-        content: const Text(
-          'This will reset all settings to their default values. Your saved notes and data will not be affected.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
+      builder:
+          (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.sheetRadius),
             ),
-            child: const Text('Reset'),
+            icon: Icon(
+              Icons.restart_alt_rounded,
+              color: theme.colorScheme.error,
+              size: 36,
+            ),
+            title: const Text('Reset All Settings'),
+            content: const Text(
+              'This will reset all settings to their default values. Your saved notes and data will not be affected.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                  foregroundColor: theme.colorScheme.onError,
+                ),
+                child: const Text('Reset'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (confirmed == true && context.mounted) {
       await settings.resetToDefaults();
@@ -439,6 +482,7 @@ class _AppearanceSection extends StatelessWidget {
   }
 
   void _showColorPicker(BuildContext context, SettingsProvider settings) async {
+    final originalColor = settings.colorSeed;
     final chosen = await showAppColorPickerSheet(
       context: context,
       currentColor: settings.colorSeed,
@@ -447,6 +491,7 @@ class _AppearanceSection extends StatelessWidget {
       resetSubtitle: 'Reset to standard Flutter blue',
       defaultResetColor: Colors.blue,
       presets: appDefaultColorPresets,
+      onPreviewChanged: settings.setColorSeed,
     );
     if (chosen != null && context.mounted) {
       await settings.setColorSeed(chosen);
@@ -456,6 +501,8 @@ class _AppearanceSection extends StatelessWidget {
       } else {
         showSuccessSnackBar(context, 'Custom accent color applied');
       }
+    } else if (context.mounted) {
+      await settings.setColorSeed(originalColor);
     }
   }
 }
@@ -478,24 +525,37 @@ class _ThemePreviewCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDarkMockup = mode == ThemeMode.dark ||
-        (mode == ThemeMode.system && MediaQuery.of(context).platformBrightness == Brightness.dark);
+    final isDarkMockup =
+        mode == ThemeMode.dark ||
+        (mode == ThemeMode.system &&
+            MediaQuery.of(context).platformBrightness == Brightness.dark);
 
-    final bgMockup = isDarkMockup ? theme.colorScheme.surfaceDim : theme.colorScheme.surfaceContainerLow;
-    final cardMockup = isDarkMockup ? theme.colorScheme.surfaceContainerLow : theme.colorScheme.surface;
+    final bgMockup =
+        isDarkMockup
+            ? theme.colorScheme.surfaceDim
+            : theme.colorScheme.surfaceContainerLow;
+    final cardMockup =
+        isDarkMockup
+            ? theme.colorScheme.surfaceContainerLow
+            : theme.colorScheme.surface;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-            borderRadius: BorderRadius.circular(16),
+            color: theme.colorScheme.surfaceContainerHighest.withValues(
+              alpha: 0.3,
+            ),
+            borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
             border: Border.all(
-              color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant,
+              color:
+                  isSelected
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outlineVariant,
               width: isSelected ? 2 : 1,
             ),
           ),
@@ -506,48 +566,82 @@ class _ThemePreviewCard extends StatelessWidget {
               Container(
                 height: 56,
                 decoration: BoxDecoration(
-                  color: bgMockup,
+                  color: mode == ThemeMode.system ? null : bgMockup,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isDarkMockup ? Colors.white12 : Colors.black12,
                   ),
                 ),
-                padding: const EdgeInsets.all(6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            borderRadius: BorderRadius.circular(3),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Stack(
+                    children: [
+                      if (mode == ThemeMode.system)
+                        Positioned.fill(
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: ColoredBox(
+                                  color: theme.colorScheme.surfaceContainerLow,
+                                ),
+                              ),
+                              Container(
+                                height: 1,
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                              Expanded(
+                                child: ColoredBox(
+                                  color: theme.colorScheme.inverseSurface,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Icon(icon, size: 10, color: theme.colorScheme.primary),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: cardMockup,
-                        borderRadius: BorderRadius.circular(4),
+                      Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  width: 24,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                                Icon(
+                                  icon,
+                                  size: 10,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: cardMockup,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              height: 12,
+                              width: 32,
+                              decoration: BoxDecoration(
+                                color: cardMockup,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      height: 12,
-                      width: 32,
-                      decoration: BoxDecoration(
-                        color: cardMockup,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -566,8 +660,9 @@ class _ThemePreviewCard extends StatelessWidget {
                   Text(
                     title,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: theme.colorScheme.onSurface,
                     ),
                   ),
                 ],
@@ -580,11 +675,10 @@ class _ThemePreviewCard extends StatelessWidget {
   }
 }
 
-
-
 class _NotificationsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final settings = context.watch<SettingsProvider>();
     final enabled = settings.notificationsEnabled;
 
@@ -600,8 +694,13 @@ class _NotificationsSection extends StatelessWidget {
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             secondary: const Icon(Icons.notifications_active_rounded),
-            title: const Text('Enable Notifications', style: TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Receive habit reminders and scheduled alerts'),
+            title: const Text(
+              'Enable Notifications',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: const Text(
+              'Receive habit reminders and scheduled alerts',
+            ),
             value: enabled,
             onChanged: (value) async {
               HapticFeedback.selectionClick();
@@ -626,41 +725,57 @@ class _NotificationsSection extends StatelessWidget {
               }
             },
           ),
+          if (!enabled)
+            Padding(
+              padding: const EdgeInsets.only(left: 8, right: 8, bottom: 4),
+              child: Text(
+                'Turn on notifications first to configure reminders',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
           const Divider(height: 16, indent: 4, endIndent: 4),
 
-          // Sub-switches with opacity dimming when master notifications are off
-          Opacity(
-            opacity: enabled ? 1.0 : 0.45,
-            child: Column(
-              children: [
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  secondary: const Icon(Icons.alarm_rounded),
-                  title: const Text('Habit Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Get notified at your specified habit times'),
-                  value: settings.habitRemindersEnabled,
-                  onChanged: enabled
-                      ? (value) {
+          Column(
+            children: [
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                secondary: const Icon(Icons.alarm_rounded),
+                title: const Text(
+                  'Habit Reminders',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Get notified at your specified habit times',
+                ),
+                value: settings.habitRemindersEnabled,
+                onChanged:
+                    enabled
+                        ? (value) {
                           HapticFeedback.selectionClick();
                           settings.setHabitRemindersEnabled(value);
                         }
-                      : null,
+                        : null,
+              ),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                secondary: const Icon(Icons.event_rounded),
+                title: const Text(
+                  'Event Reminders',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  secondary: const Icon(Icons.event_rounded),
-                  title: const Text('Event Reminders', style: TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Get notified before calendar events'),
-                  value: settings.eventRemindersEnabled,
-                  onChanged: enabled
-                      ? (value) {
+                subtitle: const Text('Get notified before calendar events'),
+                value: settings.eventRemindersEnabled,
+                onChanged:
+                    enabled
+                        ? (value) {
                           HapticFeedback.selectionClick();
                           settings.setEventRemindersEnabled(value);
                         }
-                      : null,
-                ),
-              ],
-            ),
+                        : null,
+              ),
+            ],
           ),
         ],
       ),
@@ -714,8 +829,13 @@ class _DataSectionState extends State<_DataSection> {
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(Icons.download_rounded),
-              title: const Text('Export All Data', style: TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: const Text('Download a JSON backup of your notes & history'),
+              title: const Text(
+                'Export All Data',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+              subtitle: const Text(
+                'Download a JSON backup of your notes & history',
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
                 HapticFeedback.selectionClick();
@@ -725,7 +845,10 @@ class _DataSectionState extends State<_DataSection> {
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(Icons.upload_rounded),
-              title: const Text('Import Data', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: const Text(
+                'Import Data',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               subtitle: const Text('Restore data from an existing backup file'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
@@ -745,7 +868,10 @@ class _DataSectionState extends State<_DataSection> {
                 ),
               ),
               child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
                 leading: Icon(
                   Icons.delete_forever_rounded,
                   color: theme.colorScheme.error,
@@ -813,24 +939,27 @@ class _DataSectionState extends State<_DataSection> {
       if (!context.mounted) return;
       final shouldSave = await showDialog<bool>(
         context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-          icon: const Icon(Icons.ios_share_rounded, size: 36),
-          title: const Text('Export Backup'),
-          content: const Text(
-            'Would you like to save the backup file directly to device storage or share it?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Share'),
+        builder:
+            (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
+              icon: const Icon(Icons.ios_share_rounded, size: 36),
+              title: const Text('Export Backup'),
+              content: const Text(
+                'Would you like to save the backup file directly to device storage or share it?',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Share'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Save to Device'),
+                ),
+              ],
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save to Device'),
-            ),
-          ],
-        ),
       );
 
       if (!context.mounted) return;
@@ -838,7 +967,8 @@ class _DataSectionState extends State<_DataSection> {
       if (shouldSave == true) {
         String? outputPath = await FilePicker.saveFile(
           dialogTitle: 'Save Backup File',
-          fileName: 'personal_app_backup_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json',
+          fileName:
+              'personal_app_backup_${DateFormat('yyyy-MM-dd').format(DateTime.now())}.json',
           type: FileType.custom,
           allowedExtensions: ['json'],
           bytes: utf8.encode(jsonString),
@@ -855,7 +985,8 @@ class _DataSectionState extends State<_DataSection> {
 
         await Share.shareXFiles(
           [XFile(filePath)],
-          subject: 'Personal App Backup - ${DateFormat('yyyy-MM-dd').format(DateTime.now())}',
+          subject:
+              'Personal App Backup - ${DateFormat('yyyy-MM-dd').format(DateTime.now())}',
         );
 
         if (!context.mounted) return;
@@ -882,24 +1013,31 @@ class _DataSectionState extends State<_DataSection> {
     final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        icon: Icon(Icons.warning_amber_rounded, color: theme.colorScheme.primary, size: 36),
-        title: const Text('Import Data'),
-        content: const Text(
-          'This will replace your current data with the imported backup file. This action cannot be undone. Continue?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+      builder:
+          (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+            ),
+            icon: Icon(
+              Icons.warning_amber_rounded,
+              color: theme.colorScheme.primary,
+              size: 36,
+            ),
+            title: const Text('Import Data'),
+            content: const Text(
+              'This will replace your current data with the imported backup file. This action cannot be undone. Continue?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Continue'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -934,7 +1072,25 @@ class _DataSectionState extends State<_DataSection> {
           _loading = false;
           _progress = null;
         });
-        throw const FormatException('Invalid backup file structure');
+        throw const FormatException('Invalid backup format');
+      }
+
+      for (final key in const [
+        'notes',
+        'calendar_events',
+        'calculator_history',
+        'habits',
+        'habit_logs',
+        'settings',
+      ]) {
+        final value = data[key];
+        if (value != null && value is! List) {
+          setState(() {
+            _loading = false;
+            _progress = null;
+          });
+          throw const FormatException('Invalid backup format');
+        }
       }
 
       setState(() => _progress = 0.3);
@@ -967,32 +1123,47 @@ class _DataSectionState extends State<_DataSection> {
         for (final note in allNotes) {
           await txn.insert('notes', Map<String, dynamic>.from(note));
           processed++;
-          if (totalRows > 0) setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          if (totalRows > 0) {
+            setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          }
         }
         for (final event in allEvents) {
           await txn.insert('calendar_events', Map<String, dynamic>.from(event));
           processed++;
-          if (totalRows > 0) setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          if (totalRows > 0) {
+            setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          }
         }
         for (final calc in allCalc) {
-          await txn.insert('calculator_history', Map<String, dynamic>.from(calc));
+          await txn.insert(
+            'calculator_history',
+            Map<String, dynamic>.from(calc),
+          );
           processed++;
-          if (totalRows > 0) setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          if (totalRows > 0) {
+            setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          }
         }
         for (final habit in allHabits) {
           await txn.insert('habits', Map<String, dynamic>.from(habit));
           processed++;
-          if (totalRows > 0) setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          if (totalRows > 0) {
+            setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          }
         }
         for (final log in allLogs) {
           await txn.insert('habit_logs', Map<String, dynamic>.from(log));
           processed++;
-          if (totalRows > 0) setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          if (totalRows > 0) {
+            setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          }
         }
         for (final setting in allSettings) {
           await txn.insert('settings', Map<String, dynamic>.from(setting));
           processed++;
-          if (totalRows > 0) setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          if (totalRows > 0) {
+            setState(() => _progress = 0.3 + (0.5 * processed / totalRows));
+          }
         }
       });
 
@@ -1022,7 +1193,12 @@ class _DataSectionState extends State<_DataSection> {
       });
       debugLog('Import failed: $e');
       if (context.mounted) {
-        showErrorSnackBar(context, 'Failed to import: ${e.toString()}');
+        showErrorSnackBar(
+          context,
+          e is FormatException
+              ? 'That file is not a valid Personal App backup'
+              : 'Import failed. Please try a different backup file',
+        );
       }
     }
   }
@@ -1031,32 +1207,35 @@ class _DataSectionState extends State<_DataSection> {
     final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        icon: Icon(
-          Icons.warning_rounded,
-          color: theme.colorScheme.error,
-          size: 40,
-        ),
-        title: const Text('Clear All Data?'),
-        content: const Text(
-          'This will permanently delete all your notes, habits, events, calculator history, and settings. This action cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
+      builder:
+          (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
             ),
-            child: const Text('Delete All'),
+            icon: Icon(
+              Icons.warning_rounded,
+              color: theme.colorScheme.error,
+              size: 40,
+            ),
+            title: const Text('Clear All Data?'),
+            content: const Text(
+              'This will permanently delete all your notes, habits, events, calculator history, and settings. This action cannot be undone.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                  foregroundColor: theme.colorScheme.onError,
+                ),
+                child: const Text('Delete All'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
 
     if (confirmed != true || !context.mounted) return;
@@ -1064,10 +1243,11 @@ class _DataSectionState extends State<_DataSection> {
     final deleteController = TextEditingController();
     final doubleConfirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => _DeleteConfirmationDialog(
-        controller: deleteController,
-        theme: theme,
-      ),
+      builder:
+          (ctx) => _DeleteConfirmationDialog(
+            controller: deleteController,
+            theme: theme,
+          ),
     );
 
     if (doubleConfirmed != true || !context.mounted) return;
@@ -1098,24 +1278,27 @@ class _DataSectionState extends State<_DataSection> {
         showDialog(
           context: context,
           barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-            icon: Icon(
-              Icons.check_circle_rounded,
-              color: theme.colorScheme.primary,
-              size: 48,
-            ),
-            title: const Text('Data Cleared'),
-            content: const Text(
-              'All data has been successfully cleared. The app is now reset.',
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('OK'),
+          builder:
+              (ctx) => AlertDialog(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                icon: Icon(
+                  Icons.check_circle_rounded,
+                  color: theme.colorScheme.primary,
+                  size: 48,
+                ),
+                title: const Text('Data Cleared'),
+                content: const Text(
+                  'All data has been successfully cleared. The app is now reset.',
+                ),
+                actions: [
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('OK'),
+                  ),
+                ],
               ),
-            ],
-          ),
         );
       }
     } catch (e) {
@@ -1138,7 +1321,8 @@ class _DeleteConfirmationDialog extends StatefulWidget {
   });
 
   @override
-  State<_DeleteConfirmationDialog> createState() => _DeleteConfirmationDialogState();
+  State<_DeleteConfirmationDialog> createState() =>
+      _DeleteConfirmationDialogState();
 }
 
 class _DeleteConfirmationDialogState extends State<_DeleteConfirmationDialog> {
@@ -1166,19 +1350,12 @@ class _DeleteConfirmationDialogState extends State<_DeleteConfirmationDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Type DELETE below to permanently erase all stored data:',
-          ),
+          const Text('Type DELETE below to permanently erase all stored data:'),
           const SizedBox(height: 12),
-          GestureDetector(
-            onTap: () {
-              widget.controller.text = 'DELETE';
-              HapticFeedback.selectionClick();
-            },
-            child: Chip(
-              avatar: const Icon(Icons.touch_app_rounded, size: 16),
-              label: const Text('Tap to insert "DELETE"'),
-              backgroundColor: widget.theme.colorScheme.errorContainer.withValues(alpha: 0.3),
+          Text(
+            '"DELETE" — case sensitive',
+            style: widget.theme.textTheme.bodySmall?.copyWith(
+              color: widget.theme.colorScheme.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 8),
@@ -1187,11 +1364,14 @@ class _DeleteConfirmationDialogState extends State<_DeleteConfirmationDialog> {
             autofocus: true,
             textCapitalization: TextCapitalization.characters,
             decoration: InputDecoration(
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               hintText: 'DELETE',
-              errorText: widget.controller.text.isNotEmpty && !_isValid
-                  ? 'Must match DELETE in all caps'
-                  : null,
+              errorText:
+                  widget.controller.text.isNotEmpty && !_isValid
+                      ? 'Must match DELETE in all caps'
+                      : null,
             ),
           ),
         ],
@@ -1248,14 +1428,19 @@ class _LifeTrackerSection extends StatelessWidget {
               label: const Text('Set Date of Birth'),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
+                ),
               ),
             ),
           ] else ...[
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(Icons.cake_rounded),
-              title: const Text('Date of Birth', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: const Text(
+                'Date of Birth',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               subtitle: Text(DateFormat('MMMM d, yyyy').format(provider.dob!)),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
@@ -1266,7 +1451,10 @@ class _LifeTrackerSection extends StatelessWidget {
             ListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 4),
               leading: const Icon(Icons.speed_rounded),
-              title: const Text('Life Expectancy', style: TextStyle(fontWeight: FontWeight.w600)),
+              title: const Text(
+                'Life Expectancy',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
               subtitle: Text('${provider.lifeExpectancy} years'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () {
@@ -1282,7 +1470,10 @@ class _LifeTrackerSection extends StatelessWidget {
               ),
               title: Text(
                 'Reset Life Tracker',
-                style: TextStyle(color: theme.colorScheme.error, fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               subtitle: const Text('Remove date of birth and reset metrics'),
               onTap: () {
@@ -1307,7 +1498,9 @@ class _LifeTrackerSection extends StatelessWidget {
         return Theme(
           data: theme.copyWith(
             dialogTheme: DialogThemeData(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(28),
+              ),
             ),
           ),
           child: child!,
@@ -1348,27 +1541,30 @@ class _LifeTrackerSection extends StatelessWidget {
     final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: const Text('Reset Life Tracker'),
-        content: const Text(
-          'This will remove your date of birth and all life metrics. Are you sure?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
+      builder:
+          (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
             ),
-            child: const Text('Reset'),
+            title: const Text('Reset Life Tracker'),
+            content: const Text(
+              'This will remove your date of birth and all life metrics. Are you sure?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                  foregroundColor: theme.colorScheme.onError,
+                ),
+                child: const Text('Reset'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (confirmed == true && context.mounted) {
       await provider.resetDOB(context);
@@ -1393,7 +1589,10 @@ class _CalculatorSection extends StatelessWidget {
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             secondary: const Icon(Icons.functions_rounded),
-            title: const Text('Scientific Mode', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Scientific Mode',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text(
               'Show advanced functions (sin, cos, log, π, e)',
             ),
@@ -1406,7 +1605,10 @@ class _CalculatorSection extends StatelessWidget {
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             secondary: const Icon(Icons.content_copy_rounded),
-            title: const Text('Copy Result on Tap', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Copy Result on Tap',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text('Tap result to copy to clipboard'),
             value: settings.copyOnTap,
             onChanged: (value) {
@@ -1417,7 +1619,10 @@ class _CalculatorSection extends StatelessWidget {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: const Icon(Icons.delete_sweep_rounded),
-            title: const Text('Clear Calculator History', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Clear Calculator History',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text('Delete all calculator history entries'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () {
@@ -1434,25 +1639,28 @@ class _CalculatorSection extends StatelessWidget {
     final theme = Theme.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        title: const Text('Clear Calculator History'),
-        content: const Text('Delete all calculation history entries?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(
-              backgroundColor: theme.colorScheme.error,
-              foregroundColor: theme.colorScheme.onError,
+      builder:
+          (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
             ),
-            child: const Text('Clear'),
+            title: const Text('Clear Calculator History'),
+            content: const Text('Delete all calculation history entries?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.colorScheme.error,
+                  foregroundColor: theme.colorScheme.onError,
+                ),
+                child: const Text('Clear'),
+              ),
+            ],
           ),
-        ],
-      ),
     );
     if (confirmed == true && context.mounted) {
       await context.read<CalculatorProvider>().clearHistory();
@@ -1509,21 +1717,25 @@ class _AboutSectionState extends State<_AboutSection> {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: const Icon(Icons.info_rounded),
-            title: const Text('Version', style: TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: _loading
-                ? const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      SizedBox(width: 8),
-                      Text('Loading...'),
-                    ],
-                  )
-                : Text(_version ?? '1.0.0+1'),
+            title: const Text(
+              'Version',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle:
+                _loading
+                    ? const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        SizedBox(width: 8),
+                        Text('Loading...'),
+                      ],
+                    )
+                    : Text(_version ?? '1.0.0+1'),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
@@ -1543,7 +1755,10 @@ class _AboutSectionState extends State<_AboutSection> {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: const Icon(Icons.code_rounded),
-            title: const Text('Source Code', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Source Code',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text('View open source code on GitHub'),
             trailing: const Icon(Icons.open_in_new_rounded, size: 18),
             onTap: () async {
@@ -1561,7 +1776,10 @@ class _AboutSectionState extends State<_AboutSection> {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: const Icon(Icons.article_rounded),
-            title: const Text('Licenses', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Licenses',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text('View third-party open source licenses'),
             onTap: () {
               HapticFeedback.selectionClick();
@@ -1575,30 +1793,36 @@ class _AboutSectionState extends State<_AboutSection> {
           ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             leading: const Icon(Icons.school_rounded),
-            title: const Text('Replay Tutorial', style: TextStyle(fontWeight: FontWeight.w600)),
+            title: const Text(
+              'Replay Tutorial',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
             subtitle: const Text('Restart the onboarding walkthrough'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () async {
               HapticFeedback.selectionClick();
               final confirmed = await showDialog<bool>(
                 context: context,
-                builder: (ctx) => AlertDialog(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                  title: const Text('Replay Tutorial'),
-                  content: const Text(
-                    'This will restart the onboarding tutorial experience. Continue?',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel'),
+                builder:
+                    (ctx) => AlertDialog(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(28),
+                      ),
+                      title: const Text('Replay Tutorial'),
+                      content: const Text(
+                        'This will restart the onboarding tutorial experience. Continue?',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Continue'),
+                        ),
+                      ],
                     ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Continue'),
-                    ),
-                  ],
-                ),
               );
               if (confirmed != true || !context.mounted) return;
               final prefs = await SharedPreferences.getInstance();
@@ -1606,9 +1830,7 @@ class _AboutSectionState extends State<_AboutSection> {
               if (context.mounted) {
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(
-                    builder: (_) => const OnboardingScreen(),
-                  ),
+                  MaterialPageRoute(builder: (_) => const OnboardingScreen()),
                 );
               }
             },

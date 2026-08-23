@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../database.dart';
+import '../theme/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 import 'settings_provider.dart';
 
@@ -31,7 +32,10 @@ class CalculatorProvider extends ChangeNotifier {
   }
 
   static String formatDisplayNumber(String input) {
-    if (input.isEmpty || input == 'Error' || input == 'Cannot divide by zero') {
+    if (input.isEmpty ||
+        input == 'Error' ||
+        input == 'Incomplete expression' ||
+        input == 'Cannot divide by zero') {
       return input;
     }
     return input.replaceAllMapped(RegExp(r'(\d+)(\.\d+)?'), (match) {
@@ -167,7 +171,9 @@ class CalculatorProvider extends ChangeNotifier {
       HapticFeedback.lightImpact();
     }
 
-    if (_result == 'Error' || _result == 'Cannot divide by zero') {
+    if (_result == 'Error' ||
+        _result == 'Incomplete expression' ||
+        _result == 'Cannot divide by zero') {
       _expression = '';
       _result = '';
     }
@@ -204,12 +210,21 @@ class CalculatorProvider extends ChangeNotifier {
       if (operators.contains(value) && _expression.isNotEmpty) {
         final lastChar = _expression[_expression.length - 1];
         if (operators.contains(lastChar)) {
-          _expression = _expression.substring(0, _expression.length - 1) + value;
+          _expression =
+              _expression.substring(0, _expression.length - 1) + value;
           notifyListeners();
           return;
         }
       }
       if (_expression.length >= 50) {
+        HapticFeedback.heavyImpact();
+        // Surface feedback via error state so display shows limit reached
+        _error = 'Maximum 50 characters reached';
+        notifyListeners();
+        Future.delayed(const Duration(seconds: 1), () {
+          _error = null;
+          notifyListeners();
+        });
         return;
       }
       _expression += value;
@@ -229,7 +244,7 @@ class CalculatorProvider extends ChangeNotifier {
       _saveToHistory(_expression, _result);
       _expression = _result;
     } catch (e) {
-      _result = 'Error';
+      _result = e is FormatException ? 'Incomplete expression' : 'Error';
     }
     notifyListeners();
   }
@@ -260,7 +275,9 @@ class CalculatorProvider extends ChangeNotifier {
 
   void square() {
     HapticFeedback.lightImpact();
-    if (_result == 'Error' || _result == 'Cannot divide by zero') {
+    if (_result == 'Error' ||
+        _result == 'Incomplete expression' ||
+        _result == 'Cannot divide by zero') {
       _expression = '';
       _result = '';
       notifyListeners();
@@ -445,8 +462,10 @@ class CalculatorScreen extends StatelessWidget {
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final isSci = settings.scientificMode;
-                        final numRows = isSci ? 7 : 5;
-                        final rowHeight = ((constraints.maxHeight - 48) / numRows).clamp(28.0, 44.0);
+                        final numRows = isSci ? 8 : 5;
+                        final rowHeight =
+                            ((constraints.maxHeight - 64) / numRows)
+                                .clamp(44.0, 52.0);
                         return SingleChildScrollView(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -472,12 +491,16 @@ class CalculatorScreen extends StatelessWidget {
               builder: (context, constraints) {
                 final totalHeight = constraints.maxHeight;
                 final isSci = settings.scientificMode;
-                final numRows = isSci ? 7 : 5;
+                final numRows = isSci ? 8 : 5;
                 final displayMinHeight = isSci ? 110.0 : 140.0;
-                final toggleHeight = isSci ? 36.0 : 40.0;
-                final availableForGrid = (totalHeight - displayMinHeight - toggleHeight - 16.0)
-                    .clamp(200.0, 520.0);
-                final rowHeight = (availableForGrid / numRows).clamp(32.0, isSci ? 46.0 : 60.0);
+                const toggleHeight = 62.0;
+                final availableForGrid =
+                    (totalHeight - displayMinHeight - toggleHeight - 16.0)
+                        .clamp(200.0, 520.0);
+                final rowHeight = (availableForGrid / numRows).clamp(
+                  48.0,
+                  isSci ? 52.0 : 64.0,
+                );
 
                 return Column(
                   children: [
@@ -507,6 +530,19 @@ class CalculatorScreen extends StatelessWidget {
   }
 }
 
+void _copyResult(BuildContext context, String value) {
+  HapticFeedback.mediumImpact();
+  Clipboard.setData(ClipboardData(text: value));
+  showSuccessSnackBar(context, 'Result copied to clipboard');
+}
+
+TextStyle? _expressionStyle(ThemeData theme, bool isSci, int length) {
+  final base = isSci ? theme.textTheme.titleMedium : theme.textTheme.titleLarge;
+  if (length <= 18) return base;
+  final scale = length > 30 ? 0.6 : 0.78;
+  return base?.copyWith(fontSize: (base.fontSize ?? 20) * scale);
+}
+
 class _DisplayArea extends StatelessWidget {
   final CalculatorProvider calc;
   final SettingsProvider settings;
@@ -521,7 +557,9 @@ class _DisplayArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final isSci = settings.scientificMode;
     final hasError =
-        calc.result == 'Error' || calc.result == 'Cannot divide by zero';
+        calc.result == 'Error' ||
+        calc.result == 'Incomplete expression' ||
+        calc.result == 'Cannot divide by zero';
     final isLandscape =
         MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
     final formattedExpr = CalculatorProvider.formatDisplayNumber(
@@ -539,7 +577,7 @@ class _DisplayArea extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLowest,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
           width: 1,
@@ -594,7 +632,9 @@ class _DisplayArea extends StatelessWidget {
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
                               color: theme.colorScheme.onPrimaryContainer,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ),
@@ -638,26 +678,59 @@ class _DisplayArea extends StatelessWidget {
                 ),
             ],
           ),
-          const Spacer(),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            reverse: true,
-            child: Text(
-              formattedExpr,
-              style: (isSci
-                      ? theme.textTheme.titleMedium
-                      : theme.textTheme.titleLarge)
-                  ?.copyWith(
-                    color:
-                        calc.expression.isEmpty
-                            ? theme.colorScheme.onSurfaceVariant.withValues(
-                              alpha: 0.5,
-                            )
-                            : theme.colorScheme.onSurfaceVariant,
-                    letterSpacing: 0.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+          if (calc.error != null)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 14,
+                    color: theme.colorScheme.onErrorContainer,
                   ),
-              maxLines: 1,
+                  const SizedBox(width: 6),
+                  Text(
+                    calc.error!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onErrorContainer,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Spacer(),
+          ExcludeSemantics(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              child: Text(
+                formattedExpr,
+                style: _expressionStyle(
+                  theme,
+                  isSci,
+                  formattedExpr.length,
+                )?.copyWith(
+                  color:
+                      calc.expression.isEmpty
+                          ? theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.6,
+                          )
+                          : theme.colorScheme.onSurfaceVariant,
+                  fontStyle:
+                      calc.expression.isEmpty ? FontStyle.italic : null,
+                  letterSpacing: 0.5,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                maxLines: 1,
+              ),
             ),
           ),
           SizedBox(height: isSci ? 2 : 4),
@@ -675,46 +748,66 @@ class _DisplayArea extends StatelessWidget {
                   ),
                 ),
               Flexible(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  reverse: true,
-                  child: GestureDetector(
-                    onTap:
-                        settings.copyOnTap &&
-                                calc.result.isNotEmpty &&
-                                !hasError
-                            ? () {
-                              HapticFeedback.mediumImpact();
-                              Clipboard.setData(
-                                ClipboardData(text: calc.result),
-                              );
-                              showSuccessSnackBar(
-                                context,
-                                'Result copied to clipboard',
-                              );
-                            }
-                            : null,
-                    child: Text(
-                      formattedRes.isEmpty ? '0' : formattedRes,
-                      style: (isSci
-                              ? theme.textTheme.headlineMedium
-                              : theme.textTheme.displaySmall)
-                          ?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.5,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
-                            color:
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return GestureDetector(
+                      onTap: () => _copyResult(context, calc.result),
+                      onLongPress: () => _copyResult(context, calc.result),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Semantics(
+                            liveRegion: true,
+                            label:
                                 hasError
-                                    ? theme.colorScheme.error
+                                    ? 'Error'
                                     : (formattedRes.isEmpty
-                                        ? theme.colorScheme.onSurface.withValues(alpha: 0.3)
-                                        : theme.colorScheme.onSurface),
+                                        ? 'Result 0'
+                                        : 'Result $formattedRes'),
+                            child: Text(
+                              formattedRes.isEmpty ? '0' : formattedRes,
+                              style: (isSci
+                                      ? theme.textTheme.headlineMedium
+                                      : theme.textTheme.displaySmall)
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.5,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color:
+                                        hasError
+                                            ? theme.colorScheme.error
+                                            : (formattedRes.isEmpty
+                                                ? theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant
+                                                : theme.colorScheme.onSurface),
+                                  ),
+                              maxLines: 1,
+                            ),
                           ),
-                      maxLines: 1,
-                    ),
-                  ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SizedBox(
+                width: 48,
+                height: 48,
+                child: IconButton(
+                  icon: const Icon(Icons.copy_rounded, size: 20),
+                  tooltip: 'Copy result',
+                  padding: EdgeInsets.zero,
+                  onPressed:
+                      calc.result.isNotEmpty && !hasError
+                          ? () => _copyResult(context, formattedRes)
+                          : null,
                 ),
               ),
             ],
@@ -751,37 +844,42 @@ class _ScientificToggle extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Expanded(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(9),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    settings.setScientificMode(!settings.scientificMode);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color:
-                          isSci
-                              ? theme.colorScheme.surface
-                              : Colors.transparent,
-                      borderRadius: BorderRadius.circular(9),
-                      boxShadow:
-                          isSci
-                              ? [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.06),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ]
-                              : null,
-                    ),
-                    child: Row(
+              child: Semantics(
+                button: true,
+                toggled: isSci,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(9),
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      settings.setScientificMode(!settings.scientificMode);
+                    },
+                    child: SizedBox(
+                      height: 48,
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color:
+                              isSci
+                                  ? theme.colorScheme.surface
+                                  : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          boxShadow:
+                              isSci
+                                  ? [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.06,
+                                      ),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                  ]
+                                  : null,
+                        ),
+                        child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -812,7 +910,9 @@ class _ScientificToggle extends StatelessWidget {
                             ),
                           ),
                         ),
-                      ],
+                        ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -828,12 +928,12 @@ class _ScientificToggle extends StatelessWidget {
                     HapticFeedback.lightImpact();
                     _showHistoryBottomSheet(context, calc);
                   },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 5,
-                    ),
-                    child: Row(
+                  child: SizedBox(
+                    height: 48,
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -878,6 +978,7 @@ class _ScientificToggle extends StatelessWidget {
                         ],
                       ],
                     ),
+                      ),
                   ),
                 ),
               ),
@@ -894,10 +995,6 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
-    backgroundColor: theme.colorScheme.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (context) {
       return Consumer<CalculatorProvider>(
         builder: (context, provider, _) {
@@ -949,10 +1046,7 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
                     ),
                     if (provider.history.isNotEmpty)
                       TextButton.icon(
-                        icon: const Icon(
-                          Icons.delete_sweep_outlined,
-                          size: 16,
-                        ),
+                        icon: const Icon(Icons.delete_sweep_outlined, size: 16),
                         label: const Text(
                           'Clear All',
                           style: TextStyle(fontSize: 12),
@@ -1026,6 +1120,9 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
                         return Dismissible(
                           key: ValueKey('hist_${index}_$rawExpr'),
                           direction: DismissDirection.endToStart,
+                          confirmDismiss:
+                              (direction) =>
+                                  _confirmDeleteHistoryItem(context, theme),
                           onDismissed: (_) {
                             HapticFeedback.mediumImpact();
                             provider.deleteHistoryAt(index);
@@ -1096,12 +1193,19 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
                                     icon: Icon(
                                       Icons.delete_outline_rounded,
                                       size: 18,
-                                      color: theme.colorScheme.error.withValues(alpha: 0.8),
+                                      color: theme.colorScheme.error.withValues(
+                                        alpha: 0.8,
+                                      ),
                                     ),
                                     tooltip: 'Delete history item',
-                                    onPressed: () {
+                                    onPressed: () async {
                                       HapticFeedback.lightImpact();
-                                      provider.deleteHistoryAt(index);
+                                      if (await _confirmDeleteHistoryItem(
+                                        context,
+                                        theme,
+                                      )) {
+                                        provider.deleteHistoryAt(index);
+                                      }
                                     },
                                   ),
                                   Icon(
@@ -1117,9 +1221,7 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
                               },
                               onLongPress: () {
                                 HapticFeedback.mediumImpact();
-                                Clipboard.setData(
-                                  ClipboardData(text: rawRes),
-                                );
+                                Clipboard.setData(ClipboardData(text: rawRes));
                                 showSuccessSnackBar(
                                   context,
                                   'Result copied to clipboard',
@@ -1138,6 +1240,37 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
       );
     },
   );
+}
+
+Future<bool> _confirmDeleteHistoryItem(
+  BuildContext context,
+  ThemeData theme,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder:
+        (ctx) => AlertDialog(
+          title: const Text('Delete entry?'),
+          content: const Text(
+            'This calculation will be permanently removed from your history.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+  );
+  return confirmed ?? false;
 }
 
 void _confirmClearHistory(BuildContext context, CalculatorProvider provider) {
@@ -1194,10 +1327,10 @@ class _ButtonGrid extends StatelessWidget {
 
     // Structured 5-column x 8-row compact matrix in Scientific mode
     final sciGrid = [
-      ['MC', 'MR', 'M+', 'M-', '√'],
+      ['MC', 'MR', 'M+', 'M-', '⌫'],
       ['sin', 'cos', 'tan', 'log', 'ln'],
       ['(', ')', '^', 'x²', '%'],
-      ['C', 'CE', '⌫', 'π', '÷'],
+      ['C', 'CE', '√', 'π', '÷'],
       ['7', '8', '9', 'e', '×'],
       ['4', '5', '6', '±', '-'],
       ['1', '2', '3', '0', '+'],
@@ -1223,9 +1356,7 @@ class _ButtonGrid extends StatelessWidget {
             activeRows
                 .map(
                   (row) => Padding(
-                    padding: EdgeInsets.symmetric(
-                      vertical: isLandscape ? 1 : (scientific ? 1 : 2),
-                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 0),
                     child: Row(
                       children:
                           row.map((label) {
@@ -1239,9 +1370,7 @@ class _ButtonGrid extends StatelessWidget {
                               '^',
                             ].contains(label);
                             final isClear =
-                                label == 'C' ||
-                                label == 'CE' ||
-                                label == '⌫';
+                                label == 'C' || label == 'CE' || label == '⌫';
                             final isEquals = label == '=';
                             final isFn = [
                               'sin',
@@ -1275,20 +1404,27 @@ class _ButtonGrid extends StatelessWidget {
                               bg = theme.colorScheme.primaryContainer;
                               fg = theme.colorScheme.onPrimaryContainer;
                             } else if (label == 'C' || label == 'CE') {
-                              bg = theme.colorScheme.errorContainer.withValues(alpha: 0.8);
+                              bg = theme.colorScheme.errorContainer;
                               fg = theme.colorScheme.onErrorContainer;
                             } else if (isClear || isFn) {
-                              bg = theme.colorScheme.secondaryContainer.withValues(alpha: 0.85);
+                              bg = theme.colorScheme.secondaryContainer;
                               fg = theme.colorScheme.onSecondaryContainer;
                             }
 
-                            final buttonFlex = (row.length < 5 && label == '=') ? (6 - row.length) : 1;
+                            final buttonFlex =
+                                (row.length < 5 && label == '=')
+                                    ? (6 - row.length)
+                                    : 1;
 
                             return Expanded(
                               flex: buttonFlex,
                               child: Padding(
                                 padding: EdgeInsets.all(
-                                  isLandscape ? 1 : (scientific ? 1 : 2),
+                                  isLandscape
+                                      ? 3.0
+                                      : scientific
+                                      ? 4.0
+                                      : 6.0,
                                 ),
                                 child: SizedBox(
                                   height: rowHeight,
@@ -1307,56 +1443,55 @@ class _ButtonGrid extends StatelessWidget {
                                           isNumber
                                               ? RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(12),
+                                                    BorderRadius.circular(
+                                                      AppTheme.chipRadius,
+                                                    ),
                                                 side: BorderSide(
-                                                  color:
-                                                      theme
-                                                          .colorScheme
-                                                          .outlineVariant
-                                                          .withValues(
-                                                            alpha: 0.4,
-                                                          ),
+                                                  color: theme
+                                                      .colorScheme
+                                                      .outlineVariant
+                                                      .withValues(alpha: 0.4),
                                                   width: 0.8,
                                                 ),
                                               )
                                               : RoundedRectangleBorder(
                                                 borderRadius:
-                                                    BorderRadius.circular(12),
+                                                    BorderRadius.circular(
+                                                      AppTheme.chipRadius,
+                                                    ),
                                               ),
-                                      minimumSize: const Size(36, 32),
+                                      minimumSize: const Size(48, 48),
                                     ),
-                                    onPressed:
-                                        () => _handlePress(calc, label),
+                                    onPressed: () => _handlePress(calc, label),
                                     child: Semantics(
                                       label: _semanticLabel(label),
                                       button: true,
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                          ),
-                                          child: Text(
-                                            label,
-                                            style: TextStyle(
-                                              fontSize:
-                                                  isLandscape
-                                                      ? 13
-                                                      : scientific
-                                                      ? (isNumber
-                                                          ? 17
-                                                          : (isFn ? 12 : 14))
-                                                      : (isNumber
-                                                          ? 22
-                                                          : (isFn ? 15 : 17)),
-                                              fontWeight:
-                                                  isOp || isEquals
-                                                      ? FontWeight.bold
-                                                      : FontWeight.w600,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        child: Text(
+                                          label,
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize:
+                                                isLandscape
+                                                    ? (isFn ? 14 : 13)
+                                                    : scientific
+                                                    ? (isNumber
+                                                        ? 17
+                                                        : (isFn ? 15 : 14))
+                                                    : (isNumber
+                                                        ? 22
+                                                        : (isFn ? 15 : 17)),
+                                            letterSpacing: 0.3,
+                                            fontWeight:
+                                                isOp || isEquals
+                                                    ? FontWeight.bold
+                                                    : FontWeight.w600,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                       ),
@@ -1420,4 +1555,3 @@ class _ButtonGrid extends StatelessWidget {
     }
   }
 }
-

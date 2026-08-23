@@ -22,8 +22,9 @@ void main() {
   }
 
   group('Navigation & Onboarding', () {
-    testWidgets('Complete onboarding and navigate through all 6 tabs',
-        (tester) async {
+    testWidgets('Complete onboarding and navigate through all 6 tabs', (
+      tester,
+    ) async {
       app.main();
       await completeOnboarding(tester);
 
@@ -353,10 +354,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
 
       // Verify DOB prompt is visible
-      expect(
-        find.text('How many days have you been alive?'),
-        findsOneWidget,
-      );
+      expect(find.text('How many days have you been alive?'), findsOneWidget);
 
       // Verify Enter Date of Birth button
       expect(find.text('Enter Date of Birth'), findsOneWidget);
