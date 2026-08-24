@@ -1816,9 +1816,10 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
           title: TextField(
             controller: _titleController,
             decoration: const InputDecoration(
-              labelText: 'Title',
               hintText: 'Enter note title',
               border: InputBorder.none,
+              filled: false,
+              contentPadding: EdgeInsets.zero,
             ),
             style: Theme.of(context).textTheme.titleLarge,
             maxLength: 100,

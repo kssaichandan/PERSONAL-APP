@@ -752,13 +752,20 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                             ),
                             _MetricCard(
                               title: 'Total Weeks',
-                              value: (totalDays / 7).toStringAsFixed(1),
+                              value: NumberFormat(
+                                '#,###',
+                              ).format((totalDays / 7).round()),
                               icon: Icons.date_range_rounded,
                               color: theme.colorScheme.primary,
                             ),
                             _MetricCard(
                               title: 'Total Hours',
-                              value: NumberFormat('#,###').format(totalHours),
+                              value:
+                                  totalHours >= 100000
+                                      ? _compact(totalHours)
+                                      : NumberFormat(
+                                        '#,###',
+                                      ).format(totalHours),
                               icon: Icons.watch_later_rounded,
                               color: theme.colorScheme.secondary,
                             ),

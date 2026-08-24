@@ -1,7 +1,7 @@
 name: personal_app
 description: Personal app with notes, calendar, and calculator.
 publish_to: 'none'
-version: 1.5.0+6
+version: 1.5.1+7
 
 environment:
   sdk: ^3.7.0

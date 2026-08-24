@@ -695,12 +695,16 @@ class _DisplayArea extends StatelessWidget {
                     color: theme.colorScheme.onErrorContainer,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    calc.error!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onErrorContainer,
+                  Flexible(
+                    child: Text(
+                      calc.error!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
                     ),
                   ),
                 ],
@@ -770,9 +774,11 @@ class _DisplayArea extends StatelessWidget {
                                         : 'Result $formattedRes'),
                             child: Text(
                               formattedRes.isEmpty ? '0' : formattedRes,
-                              style: (isSci
-                                      ? theme.textTheme.headlineMedium
-                                      : theme.textTheme.displaySmall)
+                              style: (hasError
+                                      ? theme.textTheme.titleLarge
+                                      : (isSci
+                                            ? theme.textTheme.headlineMedium
+                                            : theme.textTheme.displaySmall))
                                   ?.copyWith(
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: -0.5,
@@ -783,10 +789,10 @@ class _DisplayArea extends StatelessWidget {
                                         hasError
                                             ? theme.colorScheme.error
                                             : (formattedRes.isEmpty
-                                                ? theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant
-                                                : theme.colorScheme.onSurface),
+                                                  ? theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant
+                                                  : theme.colorScheme.onSurface),
                                   ),
                               maxLines: 1,
                             ),

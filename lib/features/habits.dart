@@ -1583,12 +1583,12 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                             width: 36,
                                             height: 36,
                                             child: Icon(
-                                              Icons.drag_handle_rounded,
+                                              Icons.drag_indicator_rounded,
                                               size: 16,
                                               color: theme
                                                   .colorScheme
                                                   .onSurfaceVariant
-                                                  .withValues(alpha: 0.5),
+                                                  .withValues(alpha: 0.45),
                                             ),
                                           ),
                                         ),
@@ -3820,115 +3820,95 @@ class _CountDayCell extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          width: 40,
-          height: 40,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CircularProgressIndicator(
-                value: progress,
-                strokeWidth: 3,
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  isCompleted
-                      ? Color(habit.color)
-                      : Color(habit.color).withValues(alpha: 0.4),
-                ),
-              ),
-              Semantics(
-                label:
-                    'Count: $count${habit.isCountWithTarget ? ' of $target' : ''}',
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color:
-                        isCompleted
-                            ? Color(habit.color)
-                            : theme.colorScheme.onSurfaceVariant,
+        Semantics(
+          label:
+              'Add one${habit.isCountWithTarget ? ', count $count of $target' : ', count $count'}',
+          button: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              provider.incrementLog(habit.id!, date);
+            },
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: progress,
+                    strokeWidth: 3,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      isCompleted
+                          ? Color(habit.color)
+                          : Color(habit.color).withValues(alpha: 0.4),
+                    ),
                   ),
-                ),
+                  count == 0
+                      ? Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.5,
+                          ),
+                        )
+                      : Text(
+                          '$count',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color:
+                                isCompleted
+                                    ? Color(habit.color)
+                                    : theme.colorScheme.onSurface,
+                          ),
+                        ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 2),
-        if (habit.isCountWithTarget)
+        if (habit.isCountWithTarget) ...[
+          const SizedBox(height: 1),
           Text(
-            '/$target',
+            'of $target',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10,
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-        const SizedBox(height: 2),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                HapticFeedback.selectionClick();
-                provider.decrementLog(habit.id!, date);
-              },
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Center(
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.errorContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.remove_rounded,
-                      size: 16,
-                      color: theme.colorScheme.onErrorContainer,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                provider.incrementLog(habit.id!, date);
-              },
-              child: SizedBox(
-                width: 40,
-                height: 40,
-                child: Center(
-                  child: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color:
-                          Color(habit.color).computeLuminance() > 0.6
-                          ? Color(habit.color).withValues(alpha: 0.25)
-                          : Color(habit.color).withValues(alpha: 0.2),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.add_rounded,
-                      size: 16,
-                      color:
-                          Color(habit.color).computeLuminance() > 0.6
-                          ? Colors.black87
-                          : Color(habit.color),
+        ],
+        const SizedBox(height: 1),
+        count > 0
+            ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  provider.decrementLog(habit.id!, date);
+                },
+                child: SizedBox(
+                  width: 32,
+                  height: 26,
+                  child: Center(
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.errorContainer,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.remove_rounded,
+                        size: 14,
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
-          ],
-        ),
+              )
+            : const SizedBox(width: 32, height: 26),
       ],
     );
   }
