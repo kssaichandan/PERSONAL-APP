@@ -670,6 +670,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
+                    // Stretch so each pill fills the 48dp bar; centred, their
+                    // tap targets were only as tall as their label.
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _ViewSegmentTab(
                         label: 'Month',

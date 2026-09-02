@@ -629,6 +629,9 @@ class _NotesScreenState extends State<NotesScreen> {
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
+        // Dismissing the keyboard is a convenience, not a control: without
+        // this it reads to screen readers as a full-screen unlabelled button.
+        excludeFromSemantics: true,
         child: SafeArea(
           child: Column(
             children: [

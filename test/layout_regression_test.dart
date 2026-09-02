@@ -198,7 +198,11 @@ void main() {
 
   tearDown(() => AppDatabase.clearInstanceForTesting());
 
-  Widget app({required double textScale, bool sci = false}) {
+  Widget app({
+    required double textScale,
+    bool sci = false,
+    Brightness brightness = Brightness.light,
+  }) {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => NotesProvider()),
@@ -223,7 +227,10 @@ void main() {
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: const [Locale('en')],
-        theme: AppTheme.lightTheme(Colors.blue),
+        theme:
+            brightness == Brightness.dark
+                ? AppTheme.darkTheme(Colors.blue)
+                : AppTheme.lightTheme(Colors.blue),
         builder:
             (ctx, child) => MediaQuery(
               data: MediaQuery.of(
@@ -245,6 +252,11 @@ void main() {
     'tablet-800x1280': Size(800, 1280),
   };
   const tabs = ['Settings', 'Habits', 'Calendar', 'Calc', 'Life', 'Notes'];
+
+  const brightness =
+      bool.fromEnvironment('DARK', defaultValue: false)
+          ? Brightness.dark
+          : Brightness.light;
 
   for (final scale in [1.0, 1.3]) {
     for (final sci in [false, true]) {
@@ -283,7 +295,9 @@ void main() {
               old?.call(d);
             }
           };
-          await tester.pumpWidget(app(textScale: scale, sci: sci));
+          await tester.pumpWidget(
+            app(textScale: scale, sci: sci, brightness: brightness),
+          );
           await tester.pump(const Duration(milliseconds: 400));
           for (final e in errs.toSet()) {
             report.add(

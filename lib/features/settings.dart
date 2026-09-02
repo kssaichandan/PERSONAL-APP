@@ -332,52 +332,63 @@ class _AppearanceSection extends StatelessWidget {
                       appDefaultColorPresets.map((color) {
                         final isSelected =
                             settings.colorSeed.toARGB32() == color.toARGB32();
+                        final hex =
+                            color
+                                .toARGB32()
+                                .toRadixString(16)
+                                .substring(2)
+                                .toUpperCase();
                         return Padding(
                           padding: const EdgeInsets.only(right: 10),
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              settings.setColorSeed(color);
-                            },
-                            child: SizedBox(
-                              width: 52,
-                              height: 48,
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  decoration: BoxDecoration(
-                                    color: color,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color:
-                                          isSelected
-                                              ? theme.colorScheme.onSurface
-                                              : Colors.transparent,
-                                      width: isSelected ? 3 : 0,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: color.withValues(
-                                          alpha: isSelected ? 0.5 : 0.2,
-                                        ),
-                                        blurRadius: isSelected ? 10 : 4,
-                                        spreadRadius: isSelected ? 2 : 0,
+                          child: Semantics(
+                            button: true,
+                            selected: isSelected,
+                            label: 'Accent colour #$hex',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                settings.setColorSeed(color);
+                              },
+                              child: SizedBox(
+                                width: 52,
+                                height: 48,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(4),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    decoration: BoxDecoration(
+                                      color: color,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color:
+                                            isSelected
+                                                ? theme.colorScheme.onSurface
+                                                : Colors.transparent,
+                                        width: isSelected ? 3 : 0,
                                       ),
-                                    ],
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: color.withValues(
+                                            alpha: isSelected ? 0.5 : 0.2,
+                                          ),
+                                          blurRadius: isSelected ? 10 : 4,
+                                          spreadRadius: isSelected ? 2 : 0,
+                                        ),
+                                      ],
+                                    ),
+                                    child:
+                                        isSelected
+                                            ? Icon(
+                                              Icons.check_rounded,
+                                              color:
+                                                  color.computeLuminance() > 0.5
+                                                      ? Colors.black87
+                                                      : Colors.white,
+                                              size: 20,
+                                            )
+                                            : null,
                                   ),
-                                  child:
-                                      isSelected
-                                          ? Icon(
-                                            Icons.check_rounded,
-                                            color:
-                                                color.computeLuminance() > 0.5
-                                                    ? Colors.black87
-                                                    : Colors.white,
-                                            size: 20,
-                                          )
-                                          : null,
                                 ),
                               ),
                             ),

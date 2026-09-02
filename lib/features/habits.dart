@@ -1169,157 +1169,143 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     horizontal: 16,
                     vertical: 8,
                   ),
-                  child: Row(
+                  // Wrap, not Row + FittedBox: scaling the toggle down to
+                  // fit shrank its tap target below the 48dp minimum. It now
+                  // keeps full size and drops to its own line when tight.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
-                      Expanded(
-                        child: Text(
-                          _isDetailView
-                              ? 'Habit Analytics'
-                              : "Today's Checklist",
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                          overflow: TextOverflow.ellipsis,
+                      Text(
+                        _isDetailView ? 'Habit Analytics' : "Today's Checklist",
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Container(
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Semantics(
-                                  button: true,
-                                  selected: !_isDetailView,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _isDetailView = false);
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
-                                      ),
-                                      decoration: BoxDecoration(
+                      Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.surfaceContainerHighest
+                              .withValues(alpha: 0.5),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          // Stretch so each segment fills the 48dp bar;
+                          // centred, their tap targets were only 41dp tall.
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Semantics(
+                              button: true,
+                              selected: !_isDetailView,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _isDetailView = false);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        !_isDetailView
+                                            ? theme.colorScheme.primary
+                                            : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.checklist_rounded,
+                                        size: 16,
                                         color:
                                             !_isDetailView
-                                                ? theme.colorScheme.primary
-                                                : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(18),
+                                                ? theme.colorScheme.onPrimary
+                                                : theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.checklist_rounded,
-                                            size: 16,
-                                            color:
-                                                !_isDetailView
-                                                    ? theme
-                                                        .colorScheme
-                                                        .onPrimary
-                                                    : theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Today',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color:
-                                                  !_isDetailView
-                                                      ? theme
-                                                          .colorScheme
-                                                          .onPrimary
-                                                      : theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Today',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color:
+                                              !_isDetailView
+                                                  ? theme.colorScheme.onPrimary
+                                                  : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ),
-                                Semantics(
-                                  button: true,
-                                  selected: _isDetailView,
-                                  child: GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _isDetailView = true);
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
-                                      ),
-                                      decoration: BoxDecoration(
+                              ),
+                            ),
+                            Semantics(
+                              button: true,
+                              selected: _isDetailView,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _isDetailView = true);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        _isDetailView
+                                            ? theme.colorScheme.primary
+                                            : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.insights_rounded,
+                                        size: 16,
                                         color:
                                             _isDetailView
-                                                ? theme.colorScheme.primary
-                                                : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(18),
+                                                ? theme.colorScheme.onPrimary
+                                                : theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
                                       ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.insights_rounded,
-                                            size: 16,
-                                            color:
-                                                _isDetailView
-                                                    ? theme
-                                                        .colorScheme
-                                                        .onPrimary
-                                                    : theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            'Details',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.bold,
-                                              color:
-                                                  _isDetailView
-                                                      ? theme
-                                                          .colorScheme
-                                                          .onPrimary
-                                                      : theme
-                                                          .colorScheme
-                                                          .onSurfaceVariant,
-                                            ),
-                                          ),
-                                        ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        'Details',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color:
+                                              _isDetailView
+                                                  ? theme.colorScheme.onPrimary
+                                                  : theme
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                        ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
                     ],
@@ -1983,6 +1969,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   if (habit.isCount) ...[
                     IconButton.filledTonal(
                       iconSize: 20,
+                      tooltip: 'Decrease ${habit.name} count',
                       onPressed:
                           count > 0
                               ? () {
@@ -1995,6 +1982,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     const SizedBox(width: 8),
                     IconButton.filled(
                       iconSize: 20,
+                      tooltip: 'Increase ${habit.name} count',
                       style: IconButton.styleFrom(
                         backgroundColor: habitColor,
                         foregroundColor:

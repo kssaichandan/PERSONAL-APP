@@ -20,8 +20,13 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
-      - name: Test (populated layout matrix)
-        run: flutter test test/layout_regression_test.dart --dart-define=POPULATED=true
+      - name: Test (layout matrix - populated / dark)
+        run: |
+          flutter test test/layout_regression_test.dart --dart-define=POPULATED=true
+          flutter test test/layout_regression_test.dart --dart-define=DARK=true
+          flutter test test/layout_regression_test.dart --dart-define=DARK=true --dart-define=POPULATED=true
+      - name: Test (accessibility - dark)
+        run: flutter test test/accessibility_test.dart --dart-define=DARK=true
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
