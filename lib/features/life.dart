@@ -371,14 +371,8 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
       ),
       body: SafeArea(
         top: false,
-        child: StreamBuilder<DateTime>(
-          stream: Stream.periodic(
-            const Duration(seconds: 1),
-            (_) => DateTime.now(),
-          ),
-          initialData: DateTime.now(),
-          builder: (context, snapshot) {
-            final now = snapshot.data ?? DateTime.now();
+        child: _SecondTicker(
+          builder: (context, now) {
             final difference = now.difference(widget.dob);
             int years = now.year - widget.dob.year;
             int months = now.month - widget.dob.month;
@@ -995,6 +989,51 @@ class _LifeExpectancyDialogState extends State<LifeExpectancyDialog> {
   }
 }
 
+/// Rebuilds its child once a second, but only while this subtree is ticking.
+///
+/// The screens live in an IndexedStack, so the Life tab stays alive when it is
+/// not selected; a bare `Stream.periodic` there rebuilds every second in the
+/// background forever. TickerMode is false for the unselected tabs, so this
+/// stops instead.
+class _SecondTicker extends StatefulWidget {
+  final Widget Function(BuildContext context, DateTime now) builder;
+  const _SecondTicker({required this.builder});
+
+  @override
+  State<_SecondTicker> createState() => _SecondTickerState();
+}
+
+class _SecondTickerState extends State<_SecondTicker> {
+  Timer? _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // TickerMode.valuesOf replaces this on Flutter 3.35+, but that is newer
+    // than the SDK floor this package declares, so stay on the compatible API.
+    // ignore: deprecated_member_use
+    if (TickerMode.of(context)) {
+      _now = DateTime.now();
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() => _now = DateTime.now());
+      });
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _now);
+}
+
 class _LiveBadge extends StatelessWidget {
   final AnimationController controller;
   final Color color;
@@ -1142,25 +1181,41 @@ class _LiveRemainingDurationTicker extends StatefulWidget {
 
 class _LiveRemainingDurationTickerState
     extends State<_LiveRemainingDurationTicker> {
-  late Timer _timer;
+  Timer? _timer;
   late Duration _remaining;
 
   @override
   void initState() {
     super.initState();
     _remaining = widget.expectedDeathDate.difference(DateTime.now());
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {
-          _remaining = widget.expectedDeathDate.difference(DateTime.now());
-        });
-      }
-    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // TickerMode is false while the Life tab is off-screen in the IndexedStack,
+    // so the per-second rebuild stops instead of running in the background.
+    // TickerMode.valuesOf replaces this on Flutter 3.35+, but that is newer
+    // than the SDK floor this package declares, so stay on the compatible API.
+    // ignore: deprecated_member_use
+    if (TickerMode.of(context)) {
+      _timer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(() {
+            _remaining = widget.expectedDeathDate.difference(DateTime.now());
+          });
+        }
+      });
+      _remaining = widget.expectedDeathDate.difference(DateTime.now());
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   @override
   void dispose() {
-    _timer.cancel();
+    _timer?.cancel();
     super.dispose();
   }
 

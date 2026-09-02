@@ -52,7 +52,7 @@ Download the latest release directly to your Android device:
 - **Expression History**: Slide-up history sheet with touch-to-reuse previous calculations.
 
 ### ⏳ Life Journey Analytics
-- **LIVE Radar Pulse**: Dual-concentric pulse wave badge indicating real-time life tracking.
+- **LIVE Radar Pulse**: Dual-concentric pulse wave badge indicating real-time life tracking, muted automatically while the tab is off screen so it costs no battery in the background.
 - **Time Unit Cards**: Responsive year, month, and day metric cards with soft glassmorphic borders.
 - **Progress Meter**: Dynamic smooth color interpolation (`Color.lerp`) from primary to tertiary to warning colors.
 
@@ -85,7 +85,7 @@ flutter pub get
 # 2. Run static code analyzer
 flutter analyze
 
-# 3. Execute unit, widget, layout-regression and accessibility suites (108/108 tests)
+# 3. Execute unit, widget, layout-regression and accessibility suites (109/109 tests)
 flutter test
 
 # 4. Build release APK for Android

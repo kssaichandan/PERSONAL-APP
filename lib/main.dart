@@ -252,7 +252,16 @@ class _MainScreenState extends State<MainScreen> {
                               .toList(),
                     ),
                   Expanded(
-                    child: IndexedStack(index: _tab, children: _screens),
+                    // IndexedStack keeps every tab alive, so without TickerMode
+                    // the off-screen screens keep animating and ticking. This
+                    // mutes them, and their timers watch it too.
+                    child: IndexedStack(
+                      index: _tab,
+                      children: [
+                        for (var i = 0; i < _screens.length; i++)
+                          TickerMode(enabled: _tab == i, child: _screens[i]),
+                      ],
+                    ),
                   ),
                 ],
               ),
