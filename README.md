@@ -68,6 +68,7 @@ Download the latest release directly to your Android device:
 - **Framework**: Flutter 3.27+ / Dart 3.7+
 - **Layout Safety Net**: `test/layout_regression_test.dart` pumps every screen, editor, dialog and sheet across 6 device sizes x 2 text scales x 2 calculator modes, in light and dark, empty and populated, and fails on any overflow
 - **Accessibility Gate**: `test/accessibility_test.dart` holds every screen to Flutter's tap-target-size, labelled-tap-target and WCAG AA text-contrast guidelines in both themes
+- **FAB Clearance**: `test/fab_clearance_test.dart` scrolls the Notes and Calendar lists to the end and asserts the last row lifts clear of the floating action button
 - **Design System**: Material Design 3 (M3) Dynamic Color Schemes (`ColorScheme.fromSeed`)
 - **State Management**: `provider` 6.1.5
 - **Database Storage**: SQLite via `sqflite` 2.4.0
@@ -85,7 +86,7 @@ flutter pub get
 # 2. Run static code analyzer
 flutter analyze
 
-# 3. Execute unit, widget, layout-regression and accessibility suites (109/109 tests)
+# 3. Execute unit, widget, layout-regression and accessibility suites (111/111 tests)
 flutter test
 
 # 4. Build release APK for Android

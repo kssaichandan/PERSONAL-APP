@@ -746,11 +746,22 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                                 : constraints.maxWidth < 700
                                 ? 3
                                 : 5;
+                        // Size the tiles to their content instead of a fixed
+                        // 1.25 ratio, which left most of each card empty.
+                        final textFactor = (MediaQuery.textScalerOf(
+                                  context,
+                                ).scale(14.0) /
+                                14.0)
+                            .clamp(1.0, 1.8);
+                        final tileWidth =
+                            (constraints.maxWidth - (crossAxisCount - 1) * 12) /
+                            crossAxisCount;
+                        final tileHeight = 74.0 * textFactor;
                         return GridView.count(
                           crossAxisCount: crossAxisCount,
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          childAspectRatio: 1.25,
+                          childAspectRatio: tileWidth / tileHeight,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                           children: [

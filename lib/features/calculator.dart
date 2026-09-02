@@ -530,14 +530,17 @@ class CalculatorScreen extends StatelessWidget {
                     totalHeight - toggleHeight - bottomGap - displayMinHeight;
                 final rowHeight = ((maxGrid / numRows) - rowPadding).clamp(
                   48.0,
-                  isSci ? 52.0 : 64.0,
+                  isSci ? 52.0 : 72.0,
                 );
                 final naturalGridHeight = numRows * (rowHeight + rowPadding);
                 final displayHeight = (totalHeight -
                         toggleHeight -
                         bottomGap -
                         naturalGridHeight)
-                    .clamp(displayMinHeight, displayMinHeight + 160.0);
+                    .clamp(
+                      displayMinHeight,
+                      displayMinHeight + (isSci ? 160.0 : 100.0),
+                    );
 
                 return Column(
                   children: [
@@ -631,249 +634,261 @@ class _DisplayArea extends StatelessWidget {
           width: 1,
         ),
       ),
-      child: SingleChildScrollView(
-        // Reversed so the content is pinned to the bottom of the display and
-        // the result stays visible even when the pane is shorter than its
-        // content (small screens, large system font).
-        reverse: true,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Row(
-              children: [
-                if (calc.memory != 0.0)
-                  Tooltip(
-                    message: 'Memory: ${calc.formattedMemory}',
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: theme.colorScheme.primary.withValues(
-                              alpha: 0.15,
-                            ),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'M',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              calc.formattedMemory,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: theme.colorScheme.onPrimaryContainer,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                const Spacer(),
-                if (isSci)
-                  Container(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              if (calc.memory != 0.0)
+                Tooltip(
+                  message: 'Memory: ${calc.formattedMemory}',
+                  child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.secondaryContainer.withValues(
-                        alpha: 0.8,
-                      ),
+                      color: theme.colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(8),
+                      boxShadow: [
+                        BoxShadow(
+                          color: theme.colorScheme.primary.withValues(
+                            alpha: 0.15,
+                          ),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.science_rounded,
-                          size: 12,
-                          color: theme.colorScheme.onSecondaryContainer,
+                        Text(
+                          'M',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: theme.colorScheme.onPrimaryContainer,
+                          ),
                         ),
                         const SizedBox(width: 4),
-                        Text(
-                          'SCI',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                            color: theme.colorScheme.onSecondaryContainer,
+                        Flexible(
+                          child: Text(
+                            calc.formattedMemory,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: theme.colorScheme.onPrimaryContainer,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-              ],
-            ),
-            if (calc.error != null)
-              Container(
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 14,
-                      color: theme.colorScheme.onErrorContainer,
+              const Spacer(),
+              if (isSci)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer.withValues(
+                      alpha: 0.8,
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        calc.error!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.science_rounded,
+                        size: 12,
+                        color: theme.colorScheme.onSecondaryContainer,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'SCI',
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onErrorContainer,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                          color: theme.colorScheme.onSecondaryContainer,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            SizedBox(height: isSci ? 6 : 10),
-            ExcludeSemantics(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: Text(
-                  formattedExpr,
-                  style: _expressionStyle(
-                    theme,
-                    isSci,
-                    formattedExpr.length,
-                  )?.copyWith(
-                    color:
-                        displayExpr.isEmpty
-                            ? theme.colorScheme.onSurfaceVariant.withValues(
-                              alpha: 0.6,
-                            )
-                            : theme.colorScheme.onSurfaceVariant,
-                    fontStyle: displayExpr.isEmpty ? FontStyle.italic : null,
-                    letterSpacing: 0.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                    ],
                   ),
-                  maxLines: 1,
                 ),
+            ],
+          ),
+          if (calc.error != null)
+            Container(
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 14,
+                    color: theme.colorScheme.onErrorContainer,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      calc.error!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            SizedBox(height: isSci ? 2 : 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasError)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(
-                      Icons.error_outline_rounded,
-                      size: 20,
-                      color: theme.colorScheme.error,
+          Expanded(
+            child: SingleChildScrollView(
+              // Reversed so the content is pinned to the bottom of the display and
+              // the result stays visible even when the pane is shorter than its
+              // content (small screens, large system font).
+              reverse: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  SizedBox(height: isSci ? 6 : 10),
+                  ExcludeSemantics(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      child: Text(
+                        formattedExpr,
+                        style: _expressionStyle(
+                          theme,
+                          isSci,
+                          formattedExpr.length,
+                        )?.copyWith(
+                          color:
+                              displayExpr.isEmpty
+                                  ? theme.colorScheme.onSurfaceVariant
+                                      .withValues(alpha: 0.6)
+                                  : theme.colorScheme.onSurfaceVariant,
+                          fontStyle:
+                              displayExpr.isEmpty ? FontStyle.italic : null,
+                          letterSpacing: 0.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                        maxLines: 1,
+                      ),
                     ),
                   ),
-                Flexible(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return GestureDetector(
-                        onTap: () => _copyResult(context, calc.result),
-                        onLongPress: () => _copyResult(context, calc.result),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: constraints.maxWidth,
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Semantics(
-                              liveRegion: true,
-                              label:
-                                  hasError
-                                      ? 'Error'
-                                      : (formattedRes.isEmpty
-                                          ? 'Result 0'
-                                          : 'Result $formattedRes'),
-                              child: Text(
-                                formattedRes.isEmpty ? '0' : formattedRes,
-                                style: (hasError
-                                        ? theme.textTheme.titleLarge
-                                        : (isSci
-                                            ? theme.textTheme.headlineMedium
-                                            : theme.textTheme.displaySmall))
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.5,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                      color:
-                                          hasError
-                                              ? theme.colorScheme.error
-                                              : (formattedRes.isEmpty
-                                                  ? theme
-                                                      .colorScheme
-                                                      .onSurfaceVariant
-                                                  : theme
-                                                      .colorScheme
-                                                      .onSurface),
-                                    ),
-                                maxLines: 1,
-                              ),
-                            ),
+                  SizedBox(height: isSci ? 2 : 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (hasError)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Icon(
+                            Icons.error_outline_rounded,
+                            size: 20,
+                            color: theme.colorScheme.error,
                           ),
                         ),
-                      );
-                    },
+                      Flexible(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            return GestureDetector(
+                              onTap: () => _copyResult(context, calc.result),
+                              onLongPress:
+                                  () => _copyResult(context, calc.result),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: constraints.maxWidth,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Semantics(
+                                    liveRegion: true,
+                                    label:
+                                        hasError
+                                            ? 'Error'
+                                            : (formattedRes.isEmpty
+                                                ? 'Result 0'
+                                                : 'Result $formattedRes'),
+                                    child: Text(
+                                      formattedRes.isEmpty ? '0' : formattedRes,
+                                      style: (hasError
+                                              ? theme.textTheme.titleLarge
+                                              : (isSci
+                                                  ? theme
+                                                      .textTheme
+                                                      .headlineMedium
+                                                  : theme
+                                                      .textTheme
+                                                      .displaySmall))
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: -0.5,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                            color:
+                                                hasError
+                                                    ? theme.colorScheme.error
+                                                    : (formattedRes.isEmpty
+                                                        ? theme
+                                                            .colorScheme
+                                                            .onSurfaceVariant
+                                                        : theme
+                                                            .colorScheme
+                                                            .onSurface),
+                                          ),
+                                      maxLines: 1,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: IconButton(
+                          icon: const Icon(Icons.copy_rounded, size: 20),
+                          tooltip: 'Copy result',
+                          padding: EdgeInsets.zero,
+                          onPressed:
+                              calc.result.isNotEmpty && !hasError
+                                  ? () => _copyResult(context, formattedRes)
+                                  : null,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: IconButton(
-                    icon: const Icon(Icons.copy_rounded, size: 20),
-                    tooltip: 'Copy result',
-                    padding: EdgeInsets.zero,
-                    onPressed:
-                        calc.result.isNotEmpty && !hasError
-                            ? () => _copyResult(context, formattedRes)
-                            : null,
-                  ),
-                ),
-              ],
+                  SizedBox(height: isSci ? 2 : 4),
+                ],
+              ),
             ),
-            SizedBox(height: isSci ? 2 : 4),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1436,7 +1451,12 @@ class _ButtonGrid extends StatelessWidget {
                     child: Row(
                       children:
                           row.map((label) {
-                            final isNumber = RegExp(r'^[0-9]$').hasMatch(label);
+                            // '.' is part of entering a number, so it shares
+                            // the digit styling rather than falling through to
+                            // the default button colour.
+                            final isNumber =
+                                RegExp(r'^[0-9]$').hasMatch(label) ||
+                                label == '.';
                             final isOp = [
                               '+',
                               '-',
@@ -1482,7 +1502,12 @@ class _ButtonGrid extends StatelessWidget {
                             } else if (label == 'C' || label == 'CE') {
                               bg = theme.colorScheme.errorContainer;
                               fg = theme.colorScheme.onErrorContainer;
-                            } else if (isClear || isFn) {
+                            } else if (isFn) {
+                              // Distinct from the operators' primary ramp, so
+                              // functions and arithmetic do not read alike.
+                              bg = theme.colorScheme.tertiaryContainer;
+                              fg = theme.colorScheme.onTertiaryContainer;
+                            } else if (isClear) {
                               bg = theme.colorScheme.secondaryContainer;
                               fg = theme.colorScheme.onSecondaryContainer;
                             }
@@ -1550,30 +1575,43 @@ class _ButtonGrid extends StatelessWidget {
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 4,
                                         ),
-                                        child: Text(
-                                          label,
-                                          maxLines: 1,
-                                          style: TextStyle(
-                                            fontSize:
-                                                isLandscape
-                                                    ? (isFn ? 14 : 13)
-                                                    : scientific
-                                                    ? (isNumber
-                                                        ? 17
-                                                        : (isFn ? 15 : 14))
-                                                    : (isNumber
-                                                        ? 22
-                                                        : (isFn ? 15 : 17)),
-                                            letterSpacing: 0.3,
-                                            fontWeight:
-                                                isOp || isEquals
-                                                    ? FontWeight.bold
-                                                    : FontWeight.w600,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                        ),
+                                        // U+232B is missing from some fonts
+                                        // and rendered as a tofu box; draw the
+                                        // backspace key as an icon instead.
+                                        child:
+                                            label == '⌫'
+                                                ? Icon(
+                                                  Icons.backspace_outlined,
+                                                  size: isLandscape ? 18 : 20,
+                                                )
+                                                : Text(
+                                                  label,
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        isLandscape
+                                                            ? (isFn ? 14 : 13)
+                                                            : scientific
+                                                            ? (isNumber
+                                                                ? 17
+                                                                : (isFn
+                                                                    ? 15
+                                                                    : 14))
+                                                            : (isNumber
+                                                                ? 22
+                                                                : (isFn
+                                                                    ? 15
+                                                                    : 17)),
+                                                    letterSpacing: 0.3,
+                                                    fontWeight:
+                                                        isOp || isEquals
+                                                            ? FontWeight.bold
+                                                            : FontWeight.w600,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures(),
+                                                    ],
+                                                  ),
+                                                ),
                                       ),
                                     ),
                                   ),

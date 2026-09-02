@@ -1635,7 +1635,8 @@ class _DayViewContentState extends State<_DayViewContent> {
           child: ListView.builder(
             controller: _scrollController,
             itemCount: 24,
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            // Reserve room for the extended FAB floating over this list.
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
             itemBuilder: (context, hour) {
               final hourFormatted = '${hour.toString().padLeft(2, '0')}:00';
               final hourEvents =
@@ -1834,7 +1835,8 @@ class _AgendaViewContent extends StatelessWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      // Reserve room for the extended FAB floating over this list.
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: allEvents.length,
       itemBuilder: (context, index) {
         final e = allEvents[index];
@@ -1881,7 +1883,8 @@ class _AgendaTimelineList extends StatelessWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      // Reserve room for the extended FAB floating over this list.
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       itemCount: events.length,
       itemBuilder: (ctx, index) {
         final e = events[index];
