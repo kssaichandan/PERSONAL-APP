@@ -45,6 +45,8 @@ Download the latest release directly to your Android device:
 
 ### 𝄠 Scientific Calculator
 - **Dynamic Typography**: Auto-scaling expression & result display with comma-formatted numbers (`1,000,000`).
+- **Always-Visible Answer**: The display pane is height-guaranteed and bottom-anchored, so the result stays on screen on small phones, in scientific mode, and at large system font sizes — the keypad scrolls instead of squeezing it.
+- **Equation Retained**: After `=` the original equation (`7×8`) stays above the answer instead of being replaced by it.
 - **Accent Equals Key**: Primary dynamic seed color key fill for instantaneous equals action.
 - **Scientific Drawer**: Smooth sliding panel for trigonometric, logarithmic, root, and constant (`π`, `e`) operations.
 - **Expression History**: Slide-up history sheet with touch-to-reuse previous calculations.
@@ -64,6 +66,7 @@ Download the latest release directly to your Android device:
 ## 🛠️ Technology Stack
 
 - **Framework**: Flutter 3.27+ / Dart 3.7+
+- **Layout Safety Net**: `test/layout_regression_test.dart` pumps every screen, editor, dialog and sheet across 6 device sizes x 2 text scales x 2 calculator modes and fails on any overflow
 - **Design System**: Material Design 3 (M3) Dynamic Color Schemes (`ColorScheme.fromSeed`)
 - **State Management**: `provider` 6.1.5
 - **Database Storage**: SQLite via `sqflite` 2.4.0
@@ -81,7 +84,7 @@ flutter pub get
 # 2. Run static code analyzer
 flutter analyze
 
-# 3. Execute unit and widget test suite (66/66 tests)
+# 3. Execute unit, widget and layout-regression suites (96/96 tests)
 flutter test
 
 # 4. Build release APK for Android

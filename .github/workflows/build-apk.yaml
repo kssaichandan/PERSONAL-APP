@@ -16,6 +16,12 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Test (populated layout matrix)
+        run: flutter test test/layout_regression_test.dart --dart-define=POPULATED=true
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:

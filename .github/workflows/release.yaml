@@ -21,6 +21,12 @@ jobs:
           cache: true
       - name: Install dependencies
         run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Test (populated layout matrix)
+        run: flutter test test/layout_regression_test.dart --dart-define=POPULATED=true
       - name: Build Release APK
         run: flutter build apk --release
       - name: Build App Bundle

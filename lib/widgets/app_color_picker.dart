@@ -381,10 +381,9 @@ class _AppCustomColorPickerDialogState
                         hintText: 'HEX CODE',
                         prefixText: '# ',
                         errorText:
-                            _hexController.text.length == 6 &&
-                                !_isHexInputValid
-                            ? 'Invalid hex code'
-                            : null,
+                            _hexController.text.length == 6 && !_isHexInputValid
+                                ? 'Invalid hex code'
+                                : null,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(
                             AppTheme.inputRadius,
@@ -452,261 +451,272 @@ Future<Color?> showAppColorPickerSheet({
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (sheetCtx) {
-      return Container(
-        decoration: BoxDecoration(
-          color: theme.colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.75,
-        ),
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 12,
-          bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurfaceVariant.withValues(
-                      alpha: 0.3,
+      // Material (not a bare decorated Container) so the ListTiles inside can
+      // paint their background and ink splashes.
+      return Material(
+        color: theme.colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        clipBehavior: Clip.antiAlias,
+        child: Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          padding: EdgeInsets.only(
+            left: 20,
+            right: 20,
+            top: 12,
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.3,
+                      ),
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Close',
+                      onPressed: () => Navigator.pop(sheetCtx),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                const SizedBox(height: 4),
+
+                if (resetLabel != null) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: defaultResetColor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.refresh_rounded,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                    title: Text(
+                      resetLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    subtitle:
+                        resetSubtitle != null ? Text(resetSubtitle) : null,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (onReset != null) {
+                        onReset();
+                      }
+                      Navigator.pop(sheetCtx, defaultResetColor);
+                    },
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.pop(sheetCtx),
-                  ),
+                  const SizedBox(height: 8),
                 ],
-              ),
-              const Divider(),
-              const SizedBox(height: 4),
 
-              if (resetLabel != null) ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: defaultResetColor,
-                      shape: BoxShape.circle,
+                if (allowNone) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.format_color_reset,
+                        color: theme.colorScheme.onSurface,
+                        size: 18,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.refresh_rounded,
-                      color: Colors.white,
-                      size: 18,
+                    title: const Text(
+                      'Default (No Color)',
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
+                    trailing:
+                        currentColor == null
+                            ? Icon(
+                              Icons.check_rounded,
+                              color: theme.colorScheme.primary,
+                            )
+                            : null,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.pop(sheetCtx, const Color(0x00000000));
+                    },
                   ),
-                  title: Text(
-                    resetLabel,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: resetSubtitle != null ? Text(resetSubtitle) : null,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    if (onReset != null) {
-                      onReset();
-                    }
-                    Navigator.pop(sheetCtx, defaultResetColor);
-                  },
-                ),
-                const SizedBox(height: 8),
-              ],
+                  const SizedBox(height: 8),
+                ],
 
-              if (allowNone) ...[
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.format_color_reset,
-                      color: theme.colorScheme.onSurface,
-                      size: 18,
-                    ),
+                Text(
+                  'PRESET COLORS',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.outline,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.1,
                   ),
-                  title: const Text(
-                    'Default (No Color)',
-                    style: TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  trailing:
-                      currentColor == null
-                          ? Icon(
-                            Icons.check_rounded,
-                            color: theme.colorScheme.primary,
-                          )
-                          : null,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    Navigator.pop(sheetCtx, const Color(0x00000000));
-                  },
                 ),
-                const SizedBox(height: 8),
-              ],
-
-              Text(
-                'PRESET COLORS',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.outline,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Flexible(
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  itemCount: presets.length + 1,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 5,
-                    mainAxisSpacing: 16,
-                    crossAxisSpacing: 16,
-                  ),
-                  itemBuilder: (gridCtx, index) {
-                    if (index == presets.length) {
-                      // Custom Rainbow Gradient Trigger
-                      return Semantics(
-                        label: 'Open custom color editor',
-                        button: true,
-                        child: GestureDetector(
-                          onTap: () async {
-                            HapticFeedback.selectionClick();
-                            final chosen = await showDialog<Color>(
-                              context: sheetCtx,
-                              builder:
-                                  (dialogCtx) => AppCustomColorPickerDialog(
-                                    initialColor:
-                                        currentColor ?? theme.colorScheme.primary,
-                                    title: 'Custom $title',
-                                    onPreviewChanged: onPreviewChanged,
+                const SizedBox(height: 12),
+                Flexible(
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    itemCount: presets.length + 1,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 5,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 16,
+                        ),
+                    itemBuilder: (gridCtx, index) {
+                      if (index == presets.length) {
+                        // Custom Rainbow Gradient Trigger
+                        return Semantics(
+                          label: 'Open custom color editor',
+                          button: true,
+                          child: GestureDetector(
+                            onTap: () async {
+                              HapticFeedback.selectionClick();
+                              final chosen = await showDialog<Color>(
+                                context: sheetCtx,
+                                builder:
+                                    (dialogCtx) => AppCustomColorPickerDialog(
+                                      initialColor:
+                                          currentColor ??
+                                          theme.colorScheme.primary,
+                                      title: 'Custom $title',
+                                      onPreviewChanged: onPreviewChanged,
+                                    ),
+                              );
+                              if (chosen != null && sheetCtx.mounted) {
+                                Navigator.pop(sheetCtx, chosen);
+                              }
+                            },
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const SweepGradient(
+                                  colors: [
+                                    Colors.red,
+                                    Colors.yellow,
+                                    Colors.green,
+                                    Colors.cyan,
+                                    Colors.blue,
+                                    Colors.purple,
+                                    Colors.red,
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: theme.colorScheme.outlineVariant,
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.1),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 2),
                                   ),
-                            );
-                            if (chosen != null && sheetCtx.mounted) {
-                              Navigator.pop(sheetCtx, chosen);
-                            }
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.palette_outlined,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+
+                      final color = presets[index];
+                      final isSelected =
+                          currentColor != null &&
+                          currentColor.toARGB32() == color.toARGB32();
+                      final presetName =
+                          index < appDefaultColorPresetNames.length
+                              ? appDefaultColorPresetNames[index]
+                              : 'color';
+
+                      return Semantics(
+                        label: 'Select accent color $presetName',
+                        button: true,
+                        selected: isSelected,
+                        child: GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            Navigator.pop(sheetCtx, color);
                           },
                           child: Container(
                             decoration: BoxDecoration(
+                              color: color,
                               shape: BoxShape.circle,
-                              gradient: const SweepGradient(
-                                colors: [
-                                  Colors.red,
-                                  Colors.yellow,
-                                  Colors.green,
-                                  Colors.cyan,
-                                  Colors.blue,
-                                  Colors.purple,
-                                  Colors.red,
-                                ],
-                              ),
                               border: Border.all(
-                                color: theme.colorScheme.outlineVariant,
-                                width: 1.5,
+                                color:
+                                    isSelected
+                                        ? (color.computeLuminance() > 0.6
+                                            ? Colors.black87
+                                            : Colors.white)
+                                        : theme.colorScheme.outlineVariant
+                                            .withValues(alpha: 0.4),
+                                width: isSelected ? 3 : 1,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.1),
+                                  color: color.withValues(alpha: 0.35),
                                   blurRadius: 4,
                                   offset: const Offset(0, 2),
                                 ),
                               ],
                             ),
-                            child: const Center(
-                              child: Icon(
-                                Icons.palette_outlined,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
+                            child:
+                                isSelected
+                                    ? Center(
+                                      child: Icon(
+                                        Icons.check_rounded,
+                                        color:
+                                            color.computeLuminance() > 0.6
+                                                ? Colors.black87
+                                                : Colors.white,
+                                        size: 20,
+                                      ),
+                                    )
+                                    : null,
                           ),
                         ),
                       );
-                    }
-
-                    final color = presets[index];
-                    final isSelected =
-                        currentColor != null &&
-                        currentColor.toARGB32() == color.toARGB32();
-                    final presetName =
-                        index < appDefaultColorPresetNames.length
-                            ? appDefaultColorPresetNames[index]
-                            : 'color';
-
-                    return Semantics(
-                      label: 'Select accent color $presetName',
-                      button: true,
-                      selected: isSelected,
-                      child: GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          Navigator.pop(sheetCtx, color);
-                        },
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color:
-                                  isSelected
-                                      ? (color.computeLuminance() > 0.6
-                                          ? Colors.black87
-                                          : Colors.white)
-                                      : theme.colorScheme.outlineVariant
-                                          .withValues(alpha: 0.4),
-                              width: isSelected ? 3 : 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.35),
-                                blurRadius: 4,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child:
-                              isSelected
-                                  ? Center(
-                                    child: Icon(
-                                      Icons.check_rounded,
-                                      color:
-                                          color.computeLuminance() > 0.6
-                                              ? Colors.black87
-                                              : Colors.white,
-                                      size: 20,
-                                    ),
-                                  )
-                                  : null,
-                        ),
-                      ),
-                    );
-                  },
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       );

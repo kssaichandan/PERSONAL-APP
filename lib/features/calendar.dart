@@ -598,8 +598,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
           return Column(
             children: [
-              if (provider.loading)
-                const LinearProgressIndicator(minHeight: 2),
+              if (provider.loading) const LinearProgressIndicator(minHeight: 2),
               if (provider.searchQuery.isNotEmpty ||
                   provider.categoryFilter != 'all')
                 AnimatedContainer(
@@ -1037,19 +1036,55 @@ class _MonthViewContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final selectedEvents = provider.eventsForDay(provider.selectedDate);
 
-    return Column(
-      children: [
-        _DayNamesHeader(weekStartsMonday: weekStartsMonday),
-        _MonthGrid(provider: provider, weekStartsMonday: weekStartsMonday),
-        const Divider(height: 1, indent: 16, endIndent: 16),
-        Expanded(
-          child: _AgendaTimelineList(
-            date: provider.selectedDate,
-            events: selectedEvents,
-            provider: provider,
-          ),
-        ),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isLandscape = constraints.maxWidth > constraints.maxHeight;
+        final agenda = _AgendaTimelineList(
+          date: provider.selectedDate,
+          events: selectedEvents,
+          provider: provider,
+        );
+
+        if (isLandscape) {
+          // Short and wide: the month grid would be taller than the pane, so
+          // sit it beside the agenda and cap it to the height on offer.
+          return Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _DayNamesHeader(weekStartsMonday: weekStartsMonday),
+                    Flexible(
+                      child: _MonthGrid(
+                        provider: provider,
+                        weekStartsMonday: weekStartsMonday,
+                        maxHeight: constraints.maxHeight - 44,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const VerticalDivider(width: 1, indent: 8, endIndent: 8),
+              Expanded(flex: 5, child: agenda),
+            ],
+          );
+        }
+
+        return Column(
+          children: [
+            _DayNamesHeader(weekStartsMonday: weekStartsMonday),
+            _MonthGrid(
+              provider: provider,
+              weekStartsMonday: weekStartsMonday,
+              maxHeight: constraints.maxHeight * 0.62,
+            ),
+            const Divider(height: 1, indent: 16, endIndent: 16),
+            Expanded(child: agenda),
+          ],
+        );
+      },
     );
   }
 }
@@ -1057,7 +1092,12 @@ class _MonthViewContent extends StatelessWidget {
 class _MonthGrid extends StatelessWidget {
   final CalendarProvider provider;
   final bool weekStartsMonday;
-  const _MonthGrid({required this.provider, this.weekStartsMonday = true});
+  final double? maxHeight;
+  const _MonthGrid({
+    required this.provider,
+    this.weekStartsMonday = true,
+    this.maxHeight,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1127,13 +1167,29 @@ class _MonthGrid extends StatelessWidget {
       );
     }
 
-    return AspectRatio(
-      aspectRatio: 7 / (totalCells / 7),
-      child: GridView.count(
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 7,
-        children: cells,
-      ),
+    final rows = totalCells / 7;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        var height = width * rows / 7;
+        final cap = [
+          if (maxHeight != null) maxHeight!,
+          if (constraints.hasBoundedHeight) constraints.maxHeight,
+        ];
+        for (final limit in cap) {
+          if (limit > 0 && height > limit) height = limit;
+        }
+        return SizedBox(
+          height: height,
+          child: GridView.count(
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 7,
+            childAspectRatio: (width / 7) / (height / rows),
+            children: cells,
+          ),
+        );
+      },
     );
   }
 
@@ -1163,11 +1219,25 @@ class _MonthGrid extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final double circleSize = (constraints.maxHeight * 0.62).clamp(
-              22.0,
-              32.0,
+            // Size the date circle and the event dots against the height the
+            // grid actually hands this cell, so squat cells (landscape, small
+            // screens, six-row months) stay inside their bounds.
+            // 3px of Container margin, plus a pixel of slack so sub-pixel
+            // rounding cannot push the content past the cell.
+            final double inner = (constraints.maxHeight - 4).clamp(
+              0.0,
+              double.infinity,
             );
-            final double fontSize = (circleSize * 0.45).clamp(11.0, 14.0);
+            final double dotStripHeight = inner >= 26 ? 5.0 : 0.0;
+            final double dotGap = dotStripHeight > 0 ? 2.0 : 0.0;
+            final double circleBudget = (inner - dotStripHeight - dotGap).clamp(
+              0.0,
+              double.infinity,
+            );
+            final double circleSize = (constraints.maxHeight * 0.62)
+                .clamp(16.0, 32.0)
+                .clamp(0.0, circleBudget);
+            final double fontSize = (circleSize * 0.45).clamp(9.0, 14.0);
             return Container(
               margin: const EdgeInsets.all(1.5),
               decoration: BoxDecoration(
@@ -1178,101 +1248,103 @@ class _MonthGrid extends StatelessWidget {
                         : null,
               ),
               child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: circleSize,
-                      height: circleSize,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color:
-                            isToday
-                                ? theme.colorScheme.primary
-                                : (isSelected
-                                    ? theme.colorScheme.primaryContainer
-                                    : Colors.transparent),
-                        boxShadow:
-                            isToday
-                                ? [
-                                  BoxShadow(
-                                    color: theme.colorScheme.primary.withValues(
-                                      alpha: 0.38,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: circleSize,
+                        height: circleSize,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color:
+                              isToday
+                                  ? theme.colorScheme.primary
+                                  : (isSelected
+                                      ? theme.colorScheme.primaryContainer
+                                      : Colors.transparent),
+                          boxShadow:
+                              isToday
+                                  ? [
+                                    BoxShadow(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.38),
+                                      blurRadius: 6,
+                                      spreadRadius: 1,
                                     ),
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                                : null,
-                      ),
-                      child: Center(
-                        child: Text(
-                          '$day',
-                          style: TextStyle(
-                            fontSize: fontSize,
-                            fontWeight:
-                                (isToday || isSelected)
-                                    ? FontWeight.bold
-                                    : FontWeight.w500,
-                            color:
-                                isToday
-                                    ? theme.colorScheme.onPrimary
-                                    : (isCurrentMonth
-                                        ? theme.colorScheme.onSurface
-                                        : theme.colorScheme.onSurfaceVariant),
+                                  ]
+                                  : null,
+                        ),
+                        child: Center(
+                          child: Text(
+                            '$day',
+                            style: TextStyle(
+                              fontSize: fontSize,
+                              fontWeight:
+                                  (isToday || isSelected)
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                              color:
+                                  isToday
+                                      ? theme.colorScheme.onPrimary
+                                      : (isCurrentMonth
+                                          ? theme.colorScheme.onSurface
+                                          : theme.colorScheme.onSurfaceVariant),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    SizedBox(
-                      height: 5,
-                      child:
-                          hasEvent
-                              ? Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ...events
-                                      .take(3)
-                                      .map(
-                                        (e) => Container(
-                                          width: 4.5,
-                                          height: 4.5,
-                                          margin: const EdgeInsets.symmetric(
-                                            horizontal: 1,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color:
-                                                isCurrentMonth
-                                                    ? _categoryColor(
-                                                      e.category,
-                                                      theme,
-                                                    )
-                                                    : _categoryColor(
-                                                      e.category,
-                                                      theme,
-                                                    ).withValues(alpha: 0.4),
-                                            shape: BoxShape.circle,
+                      SizedBox(height: dotGap),
+                      SizedBox(
+                        height: dotStripHeight,
+                        child:
+                            hasEvent
+                                ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ...events
+                                        .take(3)
+                                        .map(
+                                          (e) => Container(
+                                            width: 4.5,
+                                            height: 4.5,
+                                            margin: const EdgeInsets.symmetric(
+                                              horizontal: 1,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  isCurrentMonth
+                                                      ? _categoryColor(
+                                                        e.category,
+                                                        theme,
+                                                      )
+                                                      : _categoryColor(
+                                                        e.category,
+                                                        theme,
+                                                      ).withValues(alpha: 0.4),
+                                              shape: BoxShape.circle,
+                                            ),
                                           ),
                                         ),
+                                    if (events.length > 3)
+                                      Container(
+                                        width: 4,
+                                        height: 4,
+                                        margin: const EdgeInsets.only(left: 1),
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.primary,
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
-                                  if (events.length > 3)
-                                    Container(
-                                      width: 4,
-                                      height: 4,
-                                      margin: const EdgeInsets.only(left: 1),
-                                      decoration: BoxDecoration(
-                                        color: theme.colorScheme.primary,
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                ],
-                              )
-                              : const SizedBox(),
-                    ),
-                  ],
+                                  ],
+                                )
+                                : const SizedBox(),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -1342,8 +1414,9 @@ class _WeekViewContent extends StatelessWidget {
                                       ? theme.colorScheme.primaryContainer
                                           .withValues(alpha: 0.5)
                                       : Colors.transparent),
-                          borderRadius:
-                              BorderRadius.circular(AppTheme.buttonRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.buttonRadius,
+                          ),
                         ),
                         child: Column(
                           children: [
@@ -1675,9 +1748,7 @@ class _DayViewContentState extends State<_DayViewContent> {
                                                 icon: Icon(
                                                   Icons.delete_outline_rounded,
                                                   size: 18,
-                                                  color: theme
-                                                      .colorScheme
-                                                      .error
+                                                  color: theme.colorScheme.error
                                                       .withValues(alpha: 0.8),
                                                 ),
                                                 tooltip: 'Delete event',
@@ -1866,8 +1937,9 @@ class _AgendaTimelineList extends StatelessWidget {
                     background: Container(
                       decoration: BoxDecoration(
                         color: theme.colorScheme.errorContainer,
-                        borderRadius:
-                            BorderRadius.circular(AppTheme.cardRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.cardRadius,
+                        ),
                       ),
                       alignment: Alignment.centerRight,
                       padding: const EdgeInsets.only(right: 16),
@@ -1890,12 +1962,12 @@ class _AgendaTimelineList extends StatelessWidget {
                     },
                     child: Material(
                       color: theme.colorScheme.surfaceContainerLow,
-                      borderRadius:
-                          BorderRadius.circular(AppTheme.cardRadius),
+                      borderRadius: BorderRadius.circular(AppTheme.cardRadius),
                       elevation: 0,
                       child: InkWell(
-                        borderRadius:
-                            BorderRadius.circular(AppTheme.cardRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.cardRadius,
+                        ),
                         onTap: () {
                           HapticFeedback.selectionClick();
                           showModalBottomSheet(
@@ -1908,8 +1980,9 @@ class _AgendaTimelineList extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.cardRadius),
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.cardRadius,
+                            ),
                             border: Border.all(
                               color: theme.colorScheme.outlineVariant
                                   .withValues(alpha: 0.4),
@@ -1931,46 +2004,57 @@ class _AgendaTimelineList extends StatelessWidget {
                                           ),
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: catColor.withValues(alpha: 0.15),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          _categoryIcon(e.category),
-                                          size: 12,
-                                          color: catColor,
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
                                         ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          e.category,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.bold,
-                                            color: catColor,
+                                        decoration: BoxDecoration(
+                                          color: catColor.withValues(
+                                            alpha: 0.15,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
                                           ),
                                         ),
-                                      ],
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _categoryIcon(e.category),
+                                              size: 12,
+                                              color: catColor,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              e.category,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: catColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                               const SizedBox(height: 6),
-                              Row(
+                              Wrap(
+                                spacing: 4,
+                                runSpacing: 2,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Icon(
                                     Icons.access_time_rounded,
                                     size: 14,
                                     color: theme.colorScheme.outline,
                                   ),
-                                  const SizedBox(width: 4),
                                   Text(
                                     e.time ?? 'All day',
                                     style: theme.textTheme.bodySmall?.copyWith(
@@ -1978,22 +2062,27 @@ class _AgendaTimelineList extends StatelessWidget {
                                       color: theme.colorScheme.outline,
                                     ),
                                   ),
-                                  if (e.recurrence != 'none') ...[
-                                    const SizedBox(width: 12),
-                                    Icon(
-                                      Icons.repeat_rounded,
-                                      size: 14,
-                                      color: theme.colorScheme.outline,
+                                  if (e.recurrence != 'none')
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const SizedBox(width: 8),
+                                        Icon(
+                                          Icons.repeat_rounded,
+                                          size: 14,
+                                          color: theme.colorScheme.outline,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          e.recurrence.capitalize(),
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color:
+                                                    theme.colorScheme.outline,
+                                              ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      e.recurrence.capitalize(),
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: theme.colorScheme.outline,
-                                          ),
-                                    ),
-                                  ],
                                 ],
                               ),
                               if (e.notes.isNotEmpty) ...[
@@ -2196,49 +2285,60 @@ class _EmptyAgendaView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(
-                  alpha: 0.3,
+    return LayoutBuilder(
+      builder:
+          (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight:
+                    constraints.hasBoundedHeight ? constraints.maxHeight : 0,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primaryContainer.withValues(
+                            alpha: 0.3,
+                          ),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          Icons.event_available_rounded,
+                          size: 48,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'No events planned',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tap below to add an event for ${DateFormat('MMM d').format(date)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: onAdd,
+                        icon: const Icon(Icons.add_rounded),
+                        label: const Text('Add Event'),
+                      ),
+                    ],
+                  ),
                 ),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.event_available_rounded,
-                size: 48,
-                color: theme.colorScheme.primary,
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              'No events planned',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Tap below to add an event for ${DateFormat('MMM d').format(date)}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.outline,
-              ),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Add Event'),
-            ),
-          ],
-        ),
-      ),
+          ),
     );
   }
 }
@@ -2533,10 +2633,14 @@ class _EventEditorState extends State<EventEditor> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        widget.event == null ? 'New Event' : 'Edit Event',
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Text(
+                          widget.event == null ? 'New Event' : 'Edit Event',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -2684,13 +2788,13 @@ class _EventEditorState extends State<EventEditor> {
                                 shape: BoxShape.circle,
                               ),
                             ),
-                             label: Text(cat),
-                             selectedColor: color.withValues(alpha: 0.2),
-                             shape: RoundedRectangleBorder(
-                               borderRadius: BorderRadius.circular(
-                                 AppTheme.chipRadius,
-                               ),
-                             ),
+                            label: Text(cat),
+                            selectedColor: color.withValues(alpha: 0.2),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.chipRadius,
+                              ),
+                            ),
                             onSelected: (selected) {
                               if (selected) {
                                 HapticFeedback.selectionClick();

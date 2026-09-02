@@ -240,7 +240,10 @@ class _AppearanceSection extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
                                       'Accent Color Theme',
@@ -249,49 +252,46 @@ class _AppearanceSection extends StatelessWidget {
                                             fontWeight: FontWeight.w600,
                                           ),
                                     ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 2,
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: settings.colorSeed.withValues(
+                                            alpha: 0.15,
                                           ),
-                                          decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            AppTheme.chipRadius,
+                                          ),
+                                          border: Border.all(
                                             color: settings.colorSeed
-                                                .withValues(alpha: 0.15),
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                                  AppTheme.chipRadius,
-                                                ),
-                                            border: Border.all(
-                                              color: settings.colorSeed
-                                                  .withValues(alpha: 0.4),
+                                                .withValues(alpha: 0.4),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: BoxDecoration(
+                                                color: settings.colorSeed,
+                                                shape: BoxShape.circle,
+                                              ),
                                             ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 8,
-                                                height: 8,
-                                                decoration: BoxDecoration(
-                                                  color: settings.colorSeed,
-                                                  shape: BoxShape.circle,
-                                                ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              '#${settings.colorSeed.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: settings.colorSeed,
                                               ),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                '#${settings.colorSeed.toARGB32().toRadixString(16).substring(2).toUpperCase()}',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: settings.colorSeed,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -564,7 +564,7 @@ class _ThemePreviewCard extends StatelessWidget {
             children: [
               // Mini phone screen mockup
               Container(
-                height: 56,
+                height: 60,
                 decoration: BoxDecoration(
                   color: mode == ThemeMode.system ? null : bgMockup,
                   borderRadius: BorderRadius.circular(10),
@@ -645,27 +645,32 @@ class _ThemePreviewCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (isSelected)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Icon(
-                        Icons.check_circle_rounded,
-                        size: 14,
-                        color: theme.colorScheme.primary,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isSelected)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.check_circle_rounded,
+                          size: 14,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight:
+                            isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: theme.colorScheme.onSurface,
                       ),
                     ),
-                  Text(
-                    title,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.w500,
-                      color: theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

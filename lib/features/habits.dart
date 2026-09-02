@@ -1183,125 +1183,143 @@ class _HabitsScreenState extends State<HabitsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Container(
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Semantics(
-                              button: true,
-                              selected: !_isDetailView,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _isDetailView = false);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        !_isDetailView
-                                        ? theme.colorScheme.primary
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.checklist_rounded,
-                                        size: 16,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.5),
+                              borderRadius: BorderRadius.circular(18),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Semantics(
+                                  button: true,
+                                  selected: !_isDetailView,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _isDetailView = false);
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color:
                                             !_isDetailView
-                                            ? theme.colorScheme.onPrimary
-                                            : theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
+                                                ? theme.colorScheme.primary
+                                                : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(18),
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Today',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color:
-                                              !_isDetailView
-                                              ? theme.colorScheme.onPrimary
-                                              : theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.checklist_rounded,
+                                            size: 16,
+                                            color:
+                                                !_isDetailView
+                                                    ? theme
+                                                        .colorScheme
+                                                        .onPrimary
+                                                    : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Today',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color:
+                                                  !_isDetailView
+                                                      ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                      : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            Semantics(
-                              button: true,
-                              selected: _isDetailView,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _isDetailView = true);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        _isDetailView
-                                        ? theme.colorScheme.primary
-                                        : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.insights_rounded,
-                                        size: 16,
+                                Semantics(
+                                  button: true,
+                                  selected: _isDetailView,
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _isDetailView = true);
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
                                         color:
                                             _isDetailView
-                                            ? theme.colorScheme.onPrimary
-                                            : theme
-                                                .colorScheme
-                                                .onSurfaceVariant,
+                                                ? theme.colorScheme.primary
+                                                : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(18),
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Details',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                          color:
-                                              _isDetailView
-                                              ? theme.colorScheme.onPrimary
-                                              : theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.insights_rounded,
+                                            size: 16,
+                                            color:
+                                                _isDetailView
+                                                    ? theme
+                                                        .colorScheme
+                                                        .onPrimary
+                                                    : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Details',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color:
+                                                  _isDetailView
+                                                      ? theme
+                                                          .colorScheme
+                                                          .onPrimary
+                                                      : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                  ],
+                                    ),
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ],
@@ -1342,261 +1360,269 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           key: ValueKey(h.id),
                           onTap:
                               provider.isSelectionMode
-                                    ? () {
-                                      HapticFeedback.selectionClick();
-                                      provider.toggleHabitSelection(h.id!);
-                                    }
-                                    : () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _selectedHabit = h);
-                                    },
-                            onLongPress: () {
-                              HapticFeedback.mediumImpact();
-                              provider.toggleHabitSelection(h.id!);
-                            },
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                top: provider.isSelectionMode ? 14 : 0,
-                              ),
-                              child: Container(
-                                width: 90,
-                                margin: const EdgeInsets.only(right: 8),
-                                decoration: BoxDecoration(
+                                  ? () {
+                                    HapticFeedback.selectionClick();
+                                    provider.toggleHabitSelection(h.id!);
+                                  }
+                                  : () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _selectedHabit = h);
+                                  },
+                          onLongPress: () {
+                            HapticFeedback.mediumImpact();
+                            provider.toggleHabitSelection(h.id!);
+                          },
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              top: provider.isSelectionMode ? 14 : 0,
+                            ),
+                            child: Container(
+                              width: 90,
+                              margin: const EdgeInsets.only(right: 8),
+                              decoration: BoxDecoration(
+                                color:
+                                    isSel ||
+                                            provider.selectedHabits.contains(
+                                              h.id,
+                                            )
+                                        ? theme.colorScheme.primaryContainer
+                                        : theme
+                                            .colorScheme
+                                            .surfaceContainerHighest
+                                            .withValues(alpha: 0.5),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
                                   color:
                                       isSel ||
                                               provider.selectedHabits.contains(
                                                 h.id,
                                               )
-                                          ? theme.colorScheme.primaryContainer
-                                          : theme
-                                              .colorScheme
-                                              .surfaceContainerHighest
-                                              .withValues(alpha: 0.5),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color:
-                                        isSel ||
-                                                provider.selectedHabits
-                                                    .contains(h.id)
-                                            ? h.color == _defaultHabitColor
-                                                ? theme.colorScheme.primary
-                                                : Color(h.color)
-                                            : Colors.transparent,
-                                    width: 2,
-                                  ),
+                                          ? h.color == _defaultHabitColor
+                                              ? theme.colorScheme.primary
+                                              : Color(h.color)
+                                          : Colors.transparent,
+                                  width: 2,
                                 ),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    Center(
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const SizedBox(height: 4),
-                                          Stack(
-                                            clipBehavior: Clip.none,
-                                            children: [
-                                              Icon(
-                                                _getIconData(h.icon),
-                                                size: 24,
-                                                color:
-                                                    isSel ||
-                                                            provider
-                                                                .selectedHabits
-                                                                .contains(h.id)
-                                                        ? (h.color ==
-                                                                _defaultHabitColor
-                                                            ? theme
-                                                                .colorScheme
-                                                                .primary
-                                                            : Color(h.color))
-                                                        : theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                              ),
-                                              if (completedToday)
-                                                Positioned(
-                                                  right: -8,
-                                                  top: -6,
-                                                  child: Container(
-                                                    padding:
-                                                        const EdgeInsets.all(2),
-                                                    decoration: BoxDecoration(
-                                                      color:
-                                                          theme
-                                                              .colorScheme
-                                                              .primary,
-                                                      shape: BoxShape.circle,
-                                                    ),
-                                                    child: const Icon(
-                                                      Icons.check_rounded,
-                                                      size: 10,
-                                                      color: Colors.white,
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 4,
-                                            ),
-                                            child: Text(
-                                              h.name,
-                                              style: theme.textTheme.labelSmall?.copyWith(
-                                                fontWeight:
-                                                    isSel ||
-                                                            provider
-                                                                .selectedHabits
-                                                                .contains(h.id)
-                                                        ? FontWeight.bold
-                                                        : FontWeight.normal,
-                                                color:
-                                                    isSel ||
-                                                            provider
-                                                                .selectedHabits
-                                                                .contains(h.id)
-                                                        ? theme
-                                                            .colorScheme
-                                                            .onPrimaryContainer
-                                                        : theme
-                                                            .colorScheme
-                                                            .onSurfaceVariant,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.center,
-                                              maxLines: 2,
-                                            ),
-                                          ),
-                                          if (currentStreak > 0) ...[
-                                            const SizedBox(height: 2),
-                                            Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment.center,
-                                              children: [
-                                                Icon(
-                                                  Icons.local_fire_department,
-                                                  color:
-                                                      theme.brightness ==
-                                                          Brightness.dark
-                                                      ? Colors.deepOrange
-                                                            .shade300
-                                                      : Colors.deepOrange
-                                                            .shade700,
-                                                  size: 12,
-                                                ),
-                                                Text(
-                                                  '$currentStreak',
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.bold,
-                                                    color:
-                                                        theme.brightness ==
-                                                            Brightness.dark
-                                                        ? Colors.deepOrange
-                                                              .shade300
-                                                        : Colors.deepOrange
-                                                              .shade700,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                          const SizedBox(height: 4),
-                                        ],
-                                      ),
-                                    ),
-                                    if (provider.isSelectionMode)
-                                      Positioned(
-                                        top: 0,
-                                        right: 0,
-                                        child: Semantics(
-                                          label:
-                                              provider.selectedHabits.contains(
-                                                    h.id,
-                                                  )
-                                                  ? 'Selected'
-                                                  : 'Not selected',
-                                          button: true,
-                                          child: GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTap:
-                                                () => provider
-                                                    .toggleHabitSelection(
-                                                      h.id!,
-                                                    ),
-                                            child: SizedBox(
-                                              width: 36,
-                                              height: 36,
-                                              child: Center(
-                                                child: Container(
-                                                  width: 24,
-                                                  height: 24,
-                                                  decoration: BoxDecoration(
-                                                    color:
-                                                        provider.selectedHabits
-                                                            .contains(h.id)
-                                                        ? theme
-                                                            .colorScheme
-                                                            .primary
-                                                        : theme
-                                                            .colorScheme
-                                                            .surfaceContainer,
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(
-                                                      color:
+                              ),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Center(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        const SizedBox(height: 4),
+                                        Stack(
+                                          clipBehavior: Clip.none,
+                                          children: [
+                                            Icon(
+                                              _getIconData(h.icon),
+                                              size: 24,
+                                              color:
+                                                  isSel ||
                                                           provider
                                                               .selectedHabits
+                                                              .contains(h.id)
+                                                      ? (h.color ==
+                                                              _defaultHabitColor
+                                                          ? theme
+                                                              .colorScheme
+                                                              .primary
+                                                          : Color(h.color))
+                                                      : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                            ),
+                                            if (completedToday)
+                                              Positioned(
+                                                right: -8,
+                                                top: -6,
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(
+                                                    2,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color:
+                                                        theme
+                                                            .colorScheme
+                                                            .primary,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.check_rounded,
+                                                    size: 10,
+                                                    color: Colors.white,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                          ),
+                                          child: Text(
+                                            h.name,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  fontWeight:
+                                                      isSel ||
+                                                              provider
+                                                                  .selectedHabits
+                                                                  .contains(
+                                                                    h.id,
+                                                                  )
+                                                          ? FontWeight.bold
+                                                          : FontWeight.normal,
+                                                  color:
+                                                      isSel ||
+                                                              provider
+                                                                  .selectedHabits
+                                                                  .contains(
+                                                                    h.id,
+                                                                  )
+                                                          ? theme
+                                                              .colorScheme
+                                                              .onPrimaryContainer
+                                                          : theme
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                ),
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            maxLines: 2,
+                                          ),
+                                        ),
+                                        if (currentStreak > 0) ...[
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Icon(
+                                                Icons.local_fire_department,
+                                                color:
+                                                    theme.brightness ==
+                                                            Brightness.dark
+                                                        ? Colors
+                                                            .deepOrange
+                                                            .shade300
+                                                        : Colors
+                                                            .deepOrange
+                                                            .shade700,
+                                                size: 12,
+                                              ),
+                                              Text(
+                                                '$currentStreak',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.bold,
+                                                  color:
+                                                      theme.brightness ==
+                                                              Brightness.dark
+                                                          ? Colors
+                                                              .deepOrange
+                                                              .shade300
+                                                          : Colors
+                                                              .deepOrange
+                                                              .shade700,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                        const SizedBox(height: 4),
+                                      ],
+                                    ),
+                                  ),
+                                  if (provider.isSelectionMode)
+                                    Positioned(
+                                      top: 0,
+                                      right: 0,
+                                      child: Semantics(
+                                        label:
+                                            provider.selectedHabits.contains(
+                                                  h.id,
+                                                )
+                                                ? 'Selected'
+                                                : 'Not selected',
+                                        button: true,
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap:
+                                              () => provider
+                                                  .toggleHabitSelection(h.id!),
+                                          child: SizedBox(
+                                            width: 36,
+                                            height: 36,
+                                            child: Center(
+                                              child: Container(
+                                                width: 24,
+                                                height: 24,
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      provider.selectedHabits
                                                               .contains(h.id)
                                                           ? theme
                                                               .colorScheme
                                                               .primary
                                                           : theme
                                                               .colorScheme
-                                                              .outline,
-                                                      width: 2,
-                                                    ),
+                                                              .surfaceContainer,
+                                                  shape: BoxShape.circle,
+                                                  border: Border.all(
+                                                    color:
+                                                        provider.selectedHabits
+                                                                .contains(h.id)
+                                                            ? theme
+                                                                .colorScheme
+                                                                .primary
+                                                            : theme
+                                                                .colorScheme
+                                                                .outline,
+                                                    width: 2,
                                                   ),
-                                                  child:
-                                                      provider.selectedHabits
-                                                          .contains(h.id)
-                                                      ? const Icon(
-                                                        Icons.check_rounded,
-                                                        size: 16,
-                                                        color: Colors.white,
-                                                      )
-                                                      : null,
                                                 ),
+                                                child:
+                                                    provider.selectedHabits
+                                                            .contains(h.id)
+                                                        ? const Icon(
+                                                          Icons.check_rounded,
+                                                          size: 16,
+                                                          color: Colors.white,
+                                                        )
+                                                        : null,
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                      Positioned(
-                                        right: 0,
-                                        bottom: 0,
-                                        child: ReorderableDragStartListener(
-                                          index: index,
-                                          child: SizedBox(
-                                            width: 36,
-                                            height: 36,
-                                            child: Icon(
-                                              Icons.drag_indicator_rounded,
-                                              size: 16,
-                                              color: theme
-                                                  .colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: 0.45),
-                                            ),
-                                          ),
+                                    ),
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: ReorderableDragStartListener(
+                                      index: index,
+                                      child: SizedBox(
+                                        width: 36,
+                                        height: 36,
+                                        child: Icon(
+                                          Icons.drag_indicator_rounded,
+                                          size: 16,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant
+                                              .withValues(alpha: 0.45),
                                         ),
                                       ),
-                                  ],
-                                ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                          ),
                         );
                       },
                     ),
@@ -1708,7 +1734,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       child: Row(
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.chevron_left_rounded, size: 20),
+                            icon: const Icon(
+                              Icons.chevron_left_rounded,
+                              size: 20,
+                            ),
                             tooltip: 'Previous week',
                             onPressed: () {
                               setState(
@@ -1725,7 +1754,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.chevron_right_rounded, size: 20),
+                            icon: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                            ),
                             tooltip: 'Next week',
                             onPressed: () {
                               setState(
@@ -1882,31 +1914,42 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Row(
+                        // Wrap, not Row: a long streak ("365 days") plus the
+                        // status line will not fit a narrow tile on one line.
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (currentStreak > 0) ...[
-                              Icon(
-                                Icons.local_fire_department_rounded,
-                                color:
-                                    theme.brightness == Brightness.dark
-                                    ? Colors.deepOrange.shade300
-                                    : Colors.deepOrange.shade700,
-                                size: 14,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                '$currentStreak day${currentStreak > 1 ? 's' : ''}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color:
-                                      theme.brightness == Brightness.dark
-                                      ? Colors.deepOrange.shade300
-                                      : Colors.deepOrange.shade700,
+                            if (currentStreak > 0)
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.local_fire_department_rounded,
+                                      color:
+                                          theme.brightness == Brightness.dark
+                                              ? Colors.deepOrange.shade300
+                                              : Colors.deepOrange.shade700,
+                                      size: 14,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Text(
+                                      '$currentStreak day${currentStreak > 1 ? 's' : ''}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color:
+                                            theme.brightness == Brightness.dark
+                                                ? Colors.deepOrange.shade300
+                                                : Colors.deepOrange.shade700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                            ],
                             if (habit.isCount)
                               Text(
                                 '$count / ${habit.targetCount} completed',
@@ -1956,8 +1999,8 @@ class _HabitsScreenState extends State<HabitsScreen> {
                         backgroundColor: habitColor,
                         foregroundColor:
                             habitColor.computeLuminance() > 0.6
-                            ? Colors.black87
-                            : Colors.white,
+                                ? Colors.black87
+                                : Colors.white,
                       ),
                       onPressed: () {
                         HapticFeedback.mediumImpact();
@@ -1989,22 +2032,22 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 border: Border.all(
                                   color:
                                       isDone
-                                      ? habitColor
-                                      : theme.colorScheme.outlineVariant,
+                                          ? habitColor
+                                          : theme.colorScheme.outlineVariant,
                                   width: 2,
                                 ),
                               ),
                               child:
                                   isDone
-                                  ? Icon(
-                                    Icons.check_rounded,
-                                    color:
-                                        habitColor.computeLuminance() > 0.6
-                                        ? Colors.black87
-                                        : Colors.white,
-                                    size: 20,
-                                  )
-                                  : null,
+                                      ? Icon(
+                                        Icons.check_rounded,
+                                        color:
+                                            habitColor.computeLuminance() > 0.6
+                                                ? Colors.black87
+                                                : Colors.white,
+                                        size: 20,
+                                      )
+                                      : null,
                             ),
                           ),
                         ),
@@ -2422,9 +2465,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 },
                 child: Text(
                   'Delete',
-                  style: TextStyle(
-                    color: Theme.of(ctx).colorScheme.error,
-                  ),
+                  style: TextStyle(color: Theme.of(ctx).colorScheme.error),
                 ),
               ),
             ],
@@ -2986,8 +3027,8 @@ class _TodayProgressCard extends StatelessWidget {
                               fontSize: 20,
                               color:
                                   progress == 1.0
-                                  ? theme.colorScheme.tertiary
-                                  : theme.colorScheme.primary,
+                                      ? theme.colorScheme.tertiary
+                                      : theme.colorScheme.primary,
                             ),
                           ),
                     ),
@@ -3056,15 +3097,15 @@ class _WeeklyChecklist extends StatelessWidget {
               child: GestureDetector(
                 onTap:
                     isFuture
-                    ? null
-                    : () {
-                      if (completed) {
-                        HapticFeedback.selectionClick();
-                      } else {
-                        HapticFeedback.mediumImpact();
-                      }
-                      provider.toggleLog(habit.id!, date);
-                    },
+                        ? null
+                        : () {
+                          if (completed) {
+                            HapticFeedback.selectionClick();
+                          } else {
+                            HapticFeedback.mediumImpact();
+                          }
+                          provider.toggleLog(habit.id!, date);
+                        },
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -3130,16 +3171,15 @@ class _WeeklyChecklist extends StatelessWidget {
                           ),
                           child:
                               completed
-                              ? Icon(
-                                Icons.check_rounded,
-                                color:
-                                    Color(
-                                      habit.color,
-                                    ).computeLuminance() > 0.6
-                                    ? Colors.black87
-                                    : Colors.white,
-                                size: 22,
-                              )
+                                  ? Icon(
+                                    Icons.check_rounded,
+                                    color:
+                                        Color(habit.color).computeLuminance() >
+                                                0.6
+                                            ? Colors.black87
+                                            : Colors.white,
+                                    size: 22,
+                                  )
                                   : (isFuture
                                       ? Icon(
                                         Icons.lock_outline_rounded,
@@ -3210,16 +3250,16 @@ class _MonthlyLogCalendar extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             onTap:
                 date.isAfter(DateTime.now())
-                ? null
-                : () {
-                  if (habit.isYesNo) {
-                    HapticFeedback.mediumImpact();
-                    provider.toggleLog(habit.id!, date);
-                  } else {
-                    HapticFeedback.mediumImpact();
-                    provider.incrementLog(habit.id!, date);
-                  }
-                },
+                    ? null
+                    : () {
+                      if (habit.isYesNo) {
+                        HapticFeedback.mediumImpact();
+                        provider.toggleLog(habit.id!, date);
+                      } else {
+                        HapticFeedback.mediumImpact();
+                        provider.incrementLog(habit.id!, date);
+                      }
+                    },
             child: SizedBox(
               width: 42,
               height: 42,
@@ -3231,55 +3271,57 @@ class _MonthlyLogCalendar extends StatelessWidget {
                   decoration: BoxDecoration(
                     color:
                         isLogged
-                        ? habitColor.withValues(alpha: 0.2)
-                        : Colors.transparent,
+                            ? habitColor.withValues(alpha: 0.2)
+                            : Colors.transparent,
                     border: Border.all(
                       color:
                           isLogged
-                          ? habitColor
-                          : theme.colorScheme.outlineVariant,
+                              ? habitColor
+                              : theme.colorScheme.outlineVariant,
                       width: isLogged ? 1.5 : 1,
                     ),
                     shape: BoxShape.circle,
                   ),
                   child:
                       habit.isYesNo
-                      ? Text(
-                        '$day',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight:
-                              isLogged ? FontWeight.bold : FontWeight.normal,
-                          color:
-                              isLogged
-                              ? habitColor
-                              : theme.colorScheme.onSurface,
-                        ),
-                      )
-                      : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
+                          ? Text(
                             '$day',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12,
+                              fontWeight:
+                                  isLogged
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
                               color:
                                   isLogged
-                                  ? habitColor
-                                  : theme.colorScheme.onSurface,
+                                      ? habitColor
+                                      : theme.colorScheme.onSurface,
                             ),
-                          ),
-                          if (count > 0)
-                            Text(
-                              '$count',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: habitColor,
+                          )
+                          : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '$day',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color:
+                                      isLogged
+                                          ? habitColor
+                                          : theme.colorScheme.onSurface,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                              if (count > 0)
+                                Text(
+                                  '$count',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: habitColor,
+                                  ),
+                                ),
+                            ],
+                          ),
                 ),
               ),
             ),
@@ -3369,8 +3411,8 @@ class _MonthlyLogCalendar extends StatelessWidget {
                       value: '$currentStreak days',
                       color:
                           theme.brightness == Brightness.dark
-                          ? Colors.deepOrange.shade300
-                          : Colors.deepOrange.shade700,
+                              ? Colors.deepOrange.shade300
+                              : Colors.deepOrange.shade700,
                     ),
                   ),
                   Expanded(
@@ -3380,8 +3422,8 @@ class _MonthlyLogCalendar extends StatelessWidget {
                       value: '$maxStreak days',
                       color:
                           theme.brightness == Brightness.dark
-                          ? Colors.amber.shade300
-                          : Colors.amber.shade800,
+                              ? Colors.amber.shade300
+                              : Colors.amber.shade800,
                     ),
                   ),
                 ],
@@ -3761,8 +3803,8 @@ class _TypeChip extends StatelessWidget {
                 fontWeight: selected ? FontWeight.bold : FontWeight.normal,
                 color:
                     selected
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurfaceVariant,
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
               ),
               textAlign: TextAlign.center,
             ),
@@ -3774,10 +3816,10 @@ class _TypeChip extends StatelessWidget {
                   fontSize: 11,
                   color:
                       selected
-                      ? theme.colorScheme.primary.withValues(alpha: 0.9)
-                      : theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.85,
-                      ),
+                          ? theme.colorScheme.primary.withValues(alpha: 0.9)
+                          : theme.colorScheme.onSurfaceVariant.withValues(
+                            alpha: 0.85,
+                          ),
                 ),
                 textAlign: TextAlign.center,
                 maxLines: 1,
@@ -3848,23 +3890,23 @@ class _CountDayCell extends StatelessWidget {
                   ),
                   count == 0
                       ? Icon(
-                          Icons.add_rounded,
-                          size: 16,
-                          color: theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.5,
-                          ),
-                        )
-                      : Text(
-                          '$count',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color:
-                                isCompleted
-                                    ? Color(habit.color)
-                                    : theme.colorScheme.onSurface,
-                          ),
+                        Icons.add_rounded,
+                        size: 16,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.5,
                         ),
+                      )
+                      : Text(
+                        '$count',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isCompleted
+                                  ? Color(habit.color)
+                                  : theme.colorScheme.onSurface,
+                        ),
+                      ),
                 ],
               ),
             ),
@@ -3883,31 +3925,31 @@ class _CountDayCell extends StatelessWidget {
         const SizedBox(height: 1),
         count > 0
             ? GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  provider.decrementLog(habit.id!, date);
-                },
-                child: SizedBox(
-                  width: 32,
-                  height: 26,
-                  child: Center(
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.errorContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.remove_rounded,
-                        size: 14,
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                provider.decrementLog(habit.id!, date);
+              },
+              child: SizedBox(
+                width: 32,
+                height: 26,
+                child: Center(
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.errorContainer,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.remove_rounded,
+                      size: 14,
+                      color: theme.colorScheme.onErrorContainer,
                     ),
                   ),
                 ),
-              )
+              ),
+            )
             : const SizedBox(width: 32, height: 26),
       ],
     );

@@ -10,6 +10,11 @@ import 'settings_provider.dart';
 class CalculatorProvider extends ChangeNotifier {
   String _expression = '';
   String _result = '';
+
+  /// The expression as it was typed, kept after '=' so the display can keep
+  /// showing "7×8" above the answer instead of repeating "56" on both lines.
+  /// (`_expression` itself becomes the result so the next key chains off it.)
+  String _lastExpression = '';
   List<Map<String, String>> _history = [];
   String? _error;
   double _memory = 0.0;
@@ -17,6 +22,11 @@ class CalculatorProvider extends ChangeNotifier {
 
   String get expression => _expression;
   String get result => _result;
+
+  /// What the expression line should show: the equation that produced the
+  /// current result, or the expression being typed.
+  String get displayExpression =>
+      _lastExpression.isNotEmpty ? _lastExpression : _expression;
   List<Map<String, String>> get history => _history;
   String? get error => _error;
   double get memory => _memory;
@@ -82,6 +92,7 @@ class CalculatorProvider extends ChangeNotifier {
 
   void loadExpression(String expr) {
     _expression = expr;
+    _lastExpression = '';
     _result = '';
     notifyListeners();
   }
@@ -124,6 +135,7 @@ class CalculatorProvider extends ChangeNotifier {
       }
     }
     _result = '';
+    _lastExpression = '';
     notifyListeners();
   }
 
@@ -170,6 +182,8 @@ class CalculatorProvider extends ChangeNotifier {
     } else {
       HapticFeedback.lightImpact();
     }
+
+    if (value != '=') _lastExpression = '';
 
     if (_result == 'Error' ||
         _result == 'Incomplete expression' ||
@@ -242,6 +256,7 @@ class CalculatorProvider extends ChangeNotifier {
       }
       _result = _formatResult(parsed);
       _saveToHistory(_expression, _result);
+      _lastExpression = _expression;
       _expression = _result;
     } catch (e) {
       _result = e is FormatException ? 'Incomplete expression' : 'Error';
@@ -275,6 +290,7 @@ class CalculatorProvider extends ChangeNotifier {
 
   void square() {
     HapticFeedback.lightImpact();
+    _lastExpression = '';
     if (_result == 'Error' ||
         _result == 'Incomplete expression' ||
         _result == 'Cannot divide by zero') {
@@ -463,9 +479,9 @@ class CalculatorScreen extends StatelessWidget {
                       builder: (context, constraints) {
                         final isSci = settings.scientificMode;
                         final numRows = isSci ? 8 : 5;
-                        final rowHeight =
-                            ((constraints.maxHeight - 64) / numRows)
-                                .clamp(44.0, 52.0);
+                        final rowHeight = ((constraints.maxHeight - 64) /
+                                numRows)
+                            .clamp(44.0, 52.0);
                         return SingleChildScrollView(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -492,19 +508,41 @@ class CalculatorScreen extends StatelessWidget {
                 final totalHeight = constraints.maxHeight;
                 final isSci = settings.scientificMode;
                 final numRows = isSci ? 8 : 5;
-                final displayMinHeight = isSci ? 110.0 : 140.0;
                 const toggleHeight = 62.0;
-                final availableForGrid =
-                    (totalHeight - displayMinHeight - toggleHeight - 16.0)
-                        .clamp(200.0, 520.0);
-                final rowHeight = (availableForGrid / numRows).clamp(
+                final bottomGap = isSci ? 4.0 : 8.0;
+                // Vertical padding baked into every keypad row by _ButtonGrid.
+                final rowPadding = isSci ? 8.0 : 12.0;
+
+                // The display must never be squeezed to nothing: reserve a
+                // floor for it that grows with the user's font scale, give the
+                // keypad what is left, and let the keypad scroll if the screen
+                // is too short for both.
+                final textFactor =
+                    (MediaQuery.textScalerOf(context).scale(14.0) / 14.0).clamp(
+                      1.0,
+                      2.0,
+                    );
+                final displayMinHeight = (isSci ? 124.0 : 140.0) * textFactor;
+
+                // Shrink the keys toward the 48dp touch-target floor before
+                // falling back to a scrolling keypad.
+                final maxGrid =
+                    totalHeight - toggleHeight - bottomGap - displayMinHeight;
+                final rowHeight = ((maxGrid / numRows) - rowPadding).clamp(
                   48.0,
                   isSci ? 52.0 : 64.0,
                 );
+                final naturalGridHeight = numRows * (rowHeight + rowPadding);
+                final displayHeight = (totalHeight -
+                        toggleHeight -
+                        bottomGap -
+                        naturalGridHeight)
+                    .clamp(displayMinHeight, displayMinHeight + 160.0);
 
                 return Column(
                   children: [
-                    Expanded(
+                    SizedBox(
+                      height: displayHeight,
                       child: _DisplayArea(
                         calc: calc,
                         settings: settings,
@@ -512,13 +550,22 @@ class CalculatorScreen extends StatelessWidget {
                       ),
                     ),
                     _ScientificToggle(calc: calc, settings: settings),
-                    _ButtonGrid(
-                      calc: calc,
-                      scientific: settings.scientificMode,
-                      theme: theme,
-                      rowHeight: rowHeight,
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _ButtonGrid(
+                              calc: calc,
+                              scientific: settings.scientificMode,
+                              theme: theme,
+                              rowHeight: rowHeight,
+                            ),
+                            SizedBox(height: bottomGap),
+                          ],
+                        ),
+                      ),
                     ),
-                    SizedBox(height: isSci ? 4 : 8),
                   ],
                 );
               },
@@ -562,8 +609,9 @@ class _DisplayArea extends StatelessWidget {
         calc.result == 'Cannot divide by zero';
     final isLandscape =
         MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
+    final displayExpr = calc.displayExpression;
     final formattedExpr = CalculatorProvider.formatDisplayNumber(
-      calc.expression.isEmpty ? '0' : calc.expression,
+      displayExpr.isEmpty ? '0' : displayExpr,
     );
     final formattedRes = CalculatorProvider.formatDisplayNumber(calc.result);
 
@@ -583,243 +631,249 @@ class _DisplayArea extends StatelessWidget {
           width: 1,
         ),
       ),
-      alignment: Alignment.bottomRight,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Row(
-            children: [
-              if (calc.memory != 0.0)
-                Tooltip(
-                  message: 'Memory: ${calc.formattedMemory}',
-                  child: Container(
+      child: SingleChildScrollView(
+        // Reversed so the content is pinned to the bottom of the display and
+        // the result stays visible even when the pane is shorter than its
+        // content (small screens, large system font).
+        reverse: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Row(
+              children: [
+                if (calc.memory != 0.0)
+                  Tooltip(
+                    message: 'Memory: ${calc.formattedMemory}',
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.15,
+                            ),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'M',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              calc.formattedMemory,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onPrimaryContainer,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                if (isSci)
+                  Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
+                      color: theme.colorScheme.secondaryContainer.withValues(
+                        alpha: 0.8,
+                      ),
                       borderRadius: BorderRadius.circular(8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: theme.colorScheme.primary.withValues(
-                            alpha: 0.15,
-                          ),
-                          blurRadius: 4,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          'M',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: theme.colorScheme.onPrimaryContainer,
-                          ),
+                        Icon(
+                          Icons.science_rounded,
+                          size: 12,
+                          color: theme.colorScheme.onSecondaryContainer,
                         ),
                         const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            calc.formattedMemory,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onPrimaryContainer,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+                        Text(
+                          'SCI',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                            color: theme.colorScheme.onSecondaryContainer,
                           ),
                         ),
                       ],
                     ),
                   ),
+              ],
+            ),
+            if (calc.error != null)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              const Spacer(),
-              if (isSci)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer.withValues(
-                      alpha: 0.8,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      size: 14,
+                      color: theme.colorScheme.onErrorContainer,
                     ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.science_rounded,
-                        size: 12,
-                        color: theme.colorScheme.onSecondaryContainer,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'SCI',
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        calc.error!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                          color: theme.colorScheme.onSecondaryContainer,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onErrorContainer,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          if (calc.error != null)
-            Container(
-              margin: const EdgeInsets.only(top: 6),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.errorContainer,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 14,
-                    color: theme.colorScheme.onErrorContainer,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      calc.error!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onErrorContainer,
                       ),
                     ),
+                  ],
+                ),
+              ),
+            SizedBox(height: isSci ? 6 : 10),
+            ExcludeSemantics(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: Text(
+                  formattedExpr,
+                  style: _expressionStyle(
+                    theme,
+                    isSci,
+                    formattedExpr.length,
+                  )?.copyWith(
+                    color:
+                        displayExpr.isEmpty
+                            ? theme.colorScheme.onSurfaceVariant.withValues(
+                              alpha: 0.6,
+                            )
+                            : theme.colorScheme.onSurfaceVariant,
+                    fontStyle: displayExpr.isEmpty ? FontStyle.italic : null,
+                    letterSpacing: 0.5,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
-                ],
+                  maxLines: 1,
+                ),
               ),
             ),
-          const Spacer(),
-          ExcludeSemantics(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              reverse: true,
-              child: Text(
-                formattedExpr,
-                style: _expressionStyle(
-                  theme,
-                  isSci,
-                  formattedExpr.length,
-                )?.copyWith(
-                  color:
-                      calc.expression.isEmpty
-                          ? theme.colorScheme.onSurfaceVariant.withValues(
-                            alpha: 0.6,
-                          )
-                          : theme.colorScheme.onSurfaceVariant,
-                  fontStyle:
-                      calc.expression.isEmpty ? FontStyle.italic : null,
-                  letterSpacing: 0.5,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-                maxLines: 1,
-              ),
-            ),
-          ),
-          SizedBox(height: isSci ? 2 : 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hasError)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: Icon(
-                    Icons.error_outline_rounded,
-                    size: 20,
-                    color: theme.colorScheme.error,
+            SizedBox(height: isSci ? 2 : 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hasError)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(
+                      Icons.error_outline_rounded,
+                      size: 20,
+                      color: theme.colorScheme.error,
+                    ),
                   ),
-                ),
-              Flexible(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return GestureDetector(
-                      onTap: () => _copyResult(context, calc.result),
-                      onLongPress: () => _copyResult(context, calc.result),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: constraints.maxWidth,
-                        ),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerRight,
-                          child: Semantics(
-                            liveRegion: true,
-                            label:
-                                hasError
-                                    ? 'Error'
-                                    : (formattedRes.isEmpty
-                                        ? 'Result 0'
-                                        : 'Result $formattedRes'),
-                            child: Text(
-                              formattedRes.isEmpty ? '0' : formattedRes,
-                              style: (hasError
-                                      ? theme.textTheme.titleLarge
-                                      : (isSci
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return GestureDetector(
+                        onTap: () => _copyResult(context, calc.result),
+                        onLongPress: () => _copyResult(context, calc.result),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth,
+                          ),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Semantics(
+                              liveRegion: true,
+                              label:
+                                  hasError
+                                      ? 'Error'
+                                      : (formattedRes.isEmpty
+                                          ? 'Result 0'
+                                          : 'Result $formattedRes'),
+                              child: Text(
+                                formattedRes.isEmpty ? '0' : formattedRes,
+                                style: (hasError
+                                        ? theme.textTheme.titleLarge
+                                        : (isSci
                                             ? theme.textTheme.headlineMedium
                                             : theme.textTheme.displaySmall))
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.5,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                    color:
-                                        hasError
-                                            ? theme.colorScheme.error
-                                            : (formattedRes.isEmpty
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: -0.5,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color:
+                                          hasError
+                                              ? theme.colorScheme.error
+                                              : (formattedRes.isEmpty
                                                   ? theme
                                                       .colorScheme
                                                       .onSurfaceVariant
-                                                  : theme.colorScheme.onSurface),
-                                  ),
-                              maxLines: 1,
+                                                  : theme
+                                                      .colorScheme
+                                                      .onSurface),
+                                    ),
+                                maxLines: 1,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-              SizedBox(
-                width: 48,
-                height: 48,
-                child: IconButton(
-                  icon: const Icon(Icons.copy_rounded, size: 20),
-                  tooltip: 'Copy result',
-                  padding: EdgeInsets.zero,
-                  onPressed:
-                      calc.result.isNotEmpty && !hasError
-                          ? () => _copyResult(context, formattedRes)
-                          : null,
+                SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: IconButton(
+                    icon: const Icon(Icons.copy_rounded, size: 20),
+                    tooltip: 'Copy result',
+                    padding: EdgeInsets.zero,
+                    onPressed:
+                        calc.result.isNotEmpty && !hasError
+                            ? () => _copyResult(context, formattedRes)
+                            : null,
+                  ),
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: isSci ? 2 : 4),
-        ],
+              ],
+            ),
+            SizedBox(height: isSci ? 2 : 4),
+          ],
+        ),
       ),
     );
   }
@@ -886,37 +940,37 @@ class _ScientificToggle extends StatelessWidget {
                                   : null,
                         ),
                         child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isSci
-                              ? Icons.science_rounded
-                              : Icons.science_outlined,
-                          size: 15,
-                          color:
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
                               isSci
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            isSci ? 'Scientific ON' : 'Scientific OFF',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight:
-                                  isSci ? FontWeight.w600 : FontWeight.w500,
+                                  ? Icons.science_rounded
+                                  : Icons.science_outlined,
+                              size: 15,
                               color:
                                   isSci
                                       ? theme.colorScheme.primary
                                       : theme.colorScheme.onSurfaceVariant,
                             ),
-                          ),
-                        ),
-                        ],
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                isSci ? 'Scientific ON' : 'Scientific OFF',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight:
+                                      isSci ? FontWeight.w600 : FontWeight.w500,
+                                  color:
+                                      isSci
+                                          ? theme.colorScheme.primary
+                                          : theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -940,51 +994,51 @@ class _ScientificToggle extends StatelessWidget {
                       alignment: Alignment.center,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.history_rounded,
-                          size: 15,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Flexible(
-                          child: Text(
-                            'History',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 15,
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
-                        ),
-                        if (historyCount > 0) ...[
                           const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                          Flexible(
                             child: Text(
-                              '$historyCount',
+                              'History',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: theme.colorScheme.onPrimaryContainer,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
+                          if (historyCount > 0) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$historyCount',
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.colorScheme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
-                    ),
                       ),
+                    ),
                   ),
                 ),
               ),
@@ -1067,43 +1121,51 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
                 ),
                 const SizedBox(height: 12),
                 if (provider.history.isEmpty)
-                  SizedBox(
-                    height: 200,
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest
-                                  .withValues(alpha: 0.5),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.calculate_outlined,
-                              size: 40,
-                              color: theme.colorScheme.outline,
-                            ),
+                  // Flexible, not a fixed 200px block: the sheet is capped at
+                  // 75% of a screen that may be short, or the font large.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 140),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: theme
+                                      .colorScheme
+                                      .surfaceContainerHighest
+                                      .withValues(alpha: 0.5),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.calculate_outlined,
+                                  size: 40,
+                                  color: theme.colorScheme.outline,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'No calculations yet',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Your completed equations will appear here',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.colorScheme.outline,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No calculations yet',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Your completed equations will appear here',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.outline,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   )
@@ -1145,94 +1207,102 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
                               color: theme.colorScheme.onErrorContainer,
                             ),
                           ),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerLow,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: theme.colorScheme.outlineVariant
-                                    .withValues(alpha: 0.3),
-                              ),
-                            ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 2,
-                              ),
-                              leading: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.primaryContainer,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  Icons.functions_rounded,
-                                  size: 18,
-                                  color: theme.colorScheme.onPrimaryContainer,
+                          // Material, so the row's tap ripple is visible.
+                          child: Material(
+                            color: theme.colorScheme.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(12),
+                            clipBehavior: Clip.antiAlias,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: theme.colorScheme.outlineVariant
+                                      .withValues(alpha: 0.3),
                                 ),
                               ),
-                              title: Text(
-                                formattedExpr,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontFeatures: [FontFeature.tabularFigures()],
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
                                 ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '= $formattedRes',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.colorScheme.primary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
+                                leading: Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primaryContainer,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    Icons.functions_rounded,
+                                    size: 18,
+                                    color: theme.colorScheme.onPrimaryContainer,
+                                  ),
+                                ),
+                                title: Text(
+                                  formattedExpr,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: Text(
+                                  '= $formattedRes',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.colorScheme.primary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: Icon(
+                                        Icons.delete_outline_rounded,
+                                        size: 18,
+                                        color: theme.colorScheme.error
+                                            .withValues(alpha: 0.8),
+                                      ),
+                                      tooltip: 'Delete history item',
+                                      onPressed: () async {
+                                        HapticFeedback.lightImpact();
+                                        if (await _confirmDeleteHistoryItem(
+                                          context,
+                                          theme,
+                                        )) {
+                                          provider.deleteHistoryAt(index);
+                                        }
+                                      },
+                                    ),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      color: theme.colorScheme.outline,
+                                    ),
                                   ],
                                 ),
-                                overflow: TextOverflow.ellipsis,
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  provider.loadExpression(rawExpr);
+                                  Navigator.pop(context);
+                                },
+                                onLongPress: () {
+                                  HapticFeedback.mediumImpact();
+                                  Clipboard.setData(
+                                    ClipboardData(text: rawRes),
+                                  );
+                                  showSuccessSnackBar(
+                                    context,
+                                    'Result copied to clipboard',
+                                  );
+                                },
                               ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: Icon(
-                                      Icons.delete_outline_rounded,
-                                      size: 18,
-                                      color: theme.colorScheme.error.withValues(
-                                        alpha: 0.8,
-                                      ),
-                                    ),
-                                    tooltip: 'Delete history item',
-                                    onPressed: () async {
-                                      HapticFeedback.lightImpact();
-                                      if (await _confirmDeleteHistoryItem(
-                                        context,
-                                        theme,
-                                      )) {
-                                        provider.deleteHistoryAt(index);
-                                      }
-                                    },
-                                  ),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: theme.colorScheme.outline,
-                                  ),
-                                ],
-                              ),
-                              onTap: () {
-                                HapticFeedback.lightImpact();
-                                provider.loadExpression(rawExpr);
-                                Navigator.pop(context);
-                              },
-                              onLongPress: () {
-                                HapticFeedback.mediumImpact();
-                                Clipboard.setData(ClipboardData(text: rawRes));
-                                showSuccessSnackBar(
-                                  context,
-                                  'Result copied to clipboard',
-                                );
-                              },
                             ),
                           ),
                         );
@@ -1417,9 +1487,13 @@ class _ButtonGrid extends StatelessWidget {
                               fg = theme.colorScheme.onSecondaryContainer;
                             }
 
+                            // The wide '=' key fills the columns the shorter
+                            // final row leaves empty, so every row still lines
+                            // up with the grid above it.
+                            final columns = scientific ? 5 : 4;
                             final buttonFlex =
-                                (row.length < 5 && label == '=')
-                                    ? (6 - row.length)
+                                (label == '=' && row.length < columns)
+                                    ? columns - (row.length - 1)
                                     : 1;
 
                             return Expanded(

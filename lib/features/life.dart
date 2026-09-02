@@ -204,69 +204,85 @@ class LifeScreen extends StatelessWidget {
                 ],
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    Icons.hourglass_empty_rounded,
-                    size: 96,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    'How many days have you been alive?',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+            child: LayoutBuilder(
+              builder:
+                  (context, constraints) => SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 24,
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Enter your date of birth to see your live life progress, time elapsed, and remaining years.',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 40),
-                  Semantics(
-                    button: true,
-                    label: 'Enter date of birth',
-                    child: ElevatedButton.icon(
-                      onPressed: () async {
-                        HapticFeedback.selectionClick();
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: provider.dob ?? DateTime(2000, 1, 1),
-                          firstDate: DateTime(1900),
-                          lastDate: DateTime.now(),
-                        );
-                        if (picked != null && context.mounted) {
-                          await provider.saveDOB(picked, context);
-                        }
-                      },
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppTheme.buttonRadius),
-                        ),
-                        minimumSize: const Size.fromHeight(56),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight - 48,
                       ),
-                      icon: const Icon(Icons.calendar_today),
-                      label: const Text(
-                        'Enter Date of Birth',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Icon(
+                            Icons.hourglass_empty_rounded,
+                            size: 96,
+                            color: theme.colorScheme.primary,
+                          ),
+                          const SizedBox(height: 24),
+                          Text(
+                            'How many days have you been alive?',
+                            style: theme.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Enter your date of birth to see your live life progress, time elapsed, and remaining years.',
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 40),
+                          Semantics(
+                            button: true,
+                            label: 'Enter date of birth',
+                            child: ElevatedButton.icon(
+                              onPressed: () async {
+                                HapticFeedback.selectionClick();
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate:
+                                      provider.dob ?? DateTime(2000, 1, 1),
+                                  firstDate: DateTime(1900),
+                                  lastDate: DateTime.now(),
+                                );
+                                if (picked != null && context.mounted) {
+                                  await provider.saveDOB(picked, context);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppTheme.buttonRadius,
+                                  ),
+                                ),
+                                minimumSize: const Size.fromHeight(56),
+                              ),
+                              icon: const Icon(Icons.calendar_today),
+                              label: const Text(
+                                'Enter Date of Birth',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
             ),
           ),
         ),
@@ -774,9 +790,9 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                               value:
                                   totalMinutes >= 100000
                                       ? _compact(totalMinutes)
-                                      : NumberFormat('#,###').format(
-                                        totalMinutes,
-                                      ),
+                                      : NumberFormat(
+                                        '#,###',
+                                      ).format(totalMinutes),
                               icon: Icons.timer_rounded,
                               color: theme.colorScheme.tertiary,
                             ),
@@ -785,9 +801,9 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                               value:
                                   totalSeconds >= 100000
                                       ? _compact(totalSeconds)
-                                      : NumberFormat('#,###').format(
-                                        totalSeconds,
-                                      ),
+                                      : NumberFormat(
+                                        '#,###',
+                                      ).format(totalSeconds),
                               icon: Icons.hourglass_full_rounded,
                               color: theme.colorScheme.tertiary,
                             ),
@@ -987,9 +1003,10 @@ class _LiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scaleAnimation = Tween<double>(begin: 0.75, end: 1.35).animate(
-      CurvedAnimation(parent: controller, curve: Curves.easeInOut),
-    );
+    final scaleAnimation = Tween<double>(
+      begin: 0.75,
+      end: 1.35,
+    ).animate(CurvedAnimation(parent: controller, curve: Curves.easeInOut));
     final borderAlpha = Tween<double>(
       begin: 0.15,
       end: 0.4,
@@ -1281,7 +1298,9 @@ class _LifeMilestonesCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.chipRadius,
+                        ),
                       ),
                       child: Text(
                         '$daysToNextBirthday d',
@@ -1345,8 +1364,8 @@ class _LifeMilestonesCard extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                        color: theme.colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(AppTheme.chipRadius),
+                      color: theme.colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(AppTheme.chipRadius),
                     ),
                     child: Text(
                       '$daysToMilestone d',

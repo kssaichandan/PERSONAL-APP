@@ -422,9 +422,7 @@ class NotesProvider extends ChangeNotifier {
   }
 
   Future<void> deleteMultiple() async {
-    final targets = _notes
-        .where((n) => _selectedNotes.contains(n.id))
-        .toList();
+    final targets = _notes.where((n) => _selectedNotes.contains(n.id)).toList();
     for (final note in targets) {
       await trash(note);
     }
@@ -432,8 +430,21 @@ class NotesProvider extends ChangeNotifier {
   }
 }
 
-class NotesScreen extends StatelessWidget {
+class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
+
+  @override
+  State<NotesScreen> createState() => _NotesScreenState();
+}
+
+class _NotesScreenState extends State<NotesScreen> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -493,9 +504,10 @@ class NotesScreen extends StatelessWidget {
                               ),
                         );
                         if (confirmed == true) {
-                          final targets = p.notes
-                              .where((n) => p.selectedNotes.contains(n.id))
-                              .toList();
+                          final targets =
+                              p.notes
+                                  .where((n) => p.selectedNotes.contains(n.id))
+                                  .toList();
                           await p.deleteMultiple();
                           if (context.mounted) {
                             showActionSnackBar(
@@ -630,6 +642,7 @@ class NotesScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AppTheme.inputRadius),
                   ),
                   child: TextField(
+                    controller: _searchController,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: 'Search notes by title or content...',
@@ -653,7 +666,11 @@ class NotesScreen extends StatelessWidget {
                                         size: 20,
                                       ),
                                       tooltip: 'Clear search',
-                                      onPressed: () => p.search(''),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        p.search('');
+                                        FocusScope.of(context).unfocus();
+                                      },
                                     )
                                     : const SizedBox.shrink(),
                       ),
@@ -811,7 +828,7 @@ class NotesScreen extends StatelessWidget {
                     }
                     if (p.notes.isEmpty) {
                       if (p.query.isNotEmpty) {
-                        return Center(
+                        return _ScrollSafeCenter(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -839,10 +856,11 @@ class NotesScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 12),
                               TextButton.icon(
-                                onPressed:
-                                    () => context.read<NotesProvider>().search(
-                                      '',
-                                    ),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  context.read<NotesProvider>().search('');
+                                  FocusScope.of(context).unfocus();
+                                },
                                 icon: const Icon(Icons.clear, size: 18),
                                 label: const Text('Clear search'),
                               ),
@@ -850,7 +868,7 @@ class NotesScreen extends StatelessWidget {
                           ),
                         );
                       }
-                      return Center(
+                      return _ScrollSafeCenter(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 32),
                           child: Column(
@@ -1124,46 +1142,50 @@ class NotesScreen extends StatelessWidget {
                                           ),
                                           tooltip: 'Delete permanently',
                                           onPressed: () async {
-                                            final confirmed =
-                                                await showDialog<bool>(
-                                                  context: context,
-                                                  builder:
-                                                      (ctx) => AlertDialog(
-                                                        title: const Text(
-                                                          'Delete Permanently',
-                                                        ),
-                                                        content: Text(
-                                                          'Permanently delete "${note.title.isNotEmpty ? note.title : 'Untitled'}"? This action cannot be undone.',
-                                                        ),
-                                                        actions: [
-                                                          TextButton(
-                                                            onPressed:
-                                                                () => Navigator.pop(
-                                                                  ctx,
-                                                                  false,
-                                                                ),
-                                                            child: const Text(
-                                                              'Cancel',
+                                            final confirmed = await showDialog<
+                                              bool
+                                            >(
+                                              context: context,
+                                              builder:
+                                                  (ctx) => AlertDialog(
+                                                    title: const Text(
+                                                      'Delete Permanently',
+                                                    ),
+                                                    content: Text(
+                                                      'Permanently delete "${note.title.isNotEmpty ? note.title : 'Untitled'}"? This action cannot be undone.',
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed:
+                                                            () => Navigator.pop(
+                                                              ctx,
+                                                              false,
                                                             ),
-                                                          ),
-                                                          TextButton(
-                                                            onPressed:
-                                                                () => Navigator.pop(
-                                                                  ctx,
-                                                                  true,
-                                                                ),
-                                                            child: Text(
-                                                              'Delete',
-                                                              style: TextStyle(
-                                                                color: Theme.of(
-                                                                  context,
-                                                                ).colorScheme.error,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ],
+                                                        child: const Text(
+                                                          'Cancel',
+                                                        ),
                                                       ),
-                                                );
+                                                      TextButton(
+                                                        onPressed:
+                                                            () => Navigator.pop(
+                                                              ctx,
+                                                              true,
+                                                            ),
+                                                        child: Text(
+                                                          'Delete',
+                                                          style: TextStyle(
+                                                            color:
+                                                                Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .colorScheme
+                                                                    .error,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                            );
                                             if (confirmed == true) {
                                               await provider.delete(note.id!);
                                             }
@@ -1178,6 +1200,34 @@ class NotesScreen extends StatelessWidget {
                   ],
                 ),
           ),
+    );
+  }
+}
+
+/// Centres [child] in the available space, falling back to scrolling when the
+/// pane is too short to hold it — used for the empty states, which would
+/// otherwise overflow on short screens or at large system font sizes.
+class _ScrollSafeCenter extends StatelessWidget {
+  final Widget child;
+  const _ScrollSafeCenter({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight:
+                  constraints.hasBoundedHeight
+                      ? (constraints.maxHeight - 32).clamp(0.0, double.infinity)
+                      : 0,
+            ),
+            child: Center(child: child),
+          ),
+        );
+      },
     );
   }
 }

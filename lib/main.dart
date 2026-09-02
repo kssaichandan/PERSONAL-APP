@@ -185,50 +185,61 @@ class _MainScreenState extends State<MainScreen> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isWide = constraints.maxWidth >= 600;
+          final tallRail = constraints.maxHeight >= 640;
           return Scaffold(
             body: SafeArea(
               bottom: false,
               child: Row(
                 children: [
                   if (isWide)
+                    // Six destinations plus the leading badge do not fit the
+                    // height of a landscape phone, so the rail scrolls and
+                    // drops labels when it is short.
                     NavigationRail(
                       selectedIndex: _tab,
                       onDestinationSelected: _selectTab,
-                      labelType: NavigationRailLabelType.all,
+                      labelType:
+                          tallRail
+                              ? NavigationRailLabelType.all
+                              : NavigationRailLabelType.selected,
                       backgroundColor: theme.colorScheme.surfaceContainer,
-                      leading: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                theme.colorScheme.primaryContainer,
-                                theme.colorScheme.primary.withValues(
-                                  alpha: 0.8,
+                      leading:
+                          !tallRail
+                              ? null
+                              : Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 20,
                                 ),
-                              ],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.25,
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        theme.colorScheme.primaryContainer,
+                                        theme.colorScheme.primary.withValues(
+                                          alpha: 0.8,
+                                        ),
+                                      ],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: theme.colorScheme.primary
+                                            .withValues(alpha: 0.25),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Icon(
+                                    Icons.dashboard_rounded,
+                                    color: theme.colorScheme.onPrimary,
+                                    size: 24,
+                                  ),
                                 ),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
                               ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.dashboard_rounded,
-                            color: theme.colorScheme.onPrimary,
-                            size: 24,
-                          ),
-                        ),
-                      ),
                       destinations:
                           destinations
                               .map(
