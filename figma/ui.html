@@ -1,0 +1,186 @@
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1b1f; --muted: #5f6368;
+    --line: #e3e3e7; --field: #f4f4f7; --accent: #2196f3; --accent-ink: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #2c2c2c; --fg: #e9e9ec; --muted: #a3a3a9;
+      --line: #444448; --field: #383838; --accent: #7cb8f7; --accent-ink: #10243a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg); color: var(--fg);
+    font: 11px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  h1 { font-size: 13px; font-weight: 650; margin: 0 0 2px; letter-spacing: -0.2px; }
+  p.sub { margin: 0 0 16px; color: var(--muted); }
+  fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+  legend {
+    padding: 0 0 8px; font-weight: 650; font-size: 10px;
+    letter-spacing: 0.7px; text-transform: uppercase; color: var(--muted);
+  }
+  .seed-row { display: flex; gap: 8px; align-items: center; }
+  input[type="color"] {
+    width: 40px; height: 34px; padding: 0; border: 1px solid var(--line);
+    border-radius: 8px; background: none; cursor: pointer;
+  }
+  input[type="text"] {
+    flex: 1; height: 34px; padding: 0 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--field); color: var(--fg);
+    font: inherit; font-variant-numeric: tabular-nums; text-transform: uppercase;
+  }
+  input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .swatch {
+    width: 22px; height: 22px; border-radius: 11px; border: 1px solid rgba(0,0,0,.14);
+    cursor: pointer; padding: 0;
+  }
+  .segmented { display: flex; gap: 4px; background: var(--field); padding: 3px; border-radius: 9px; }
+  .segmented label { flex: 1; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented span {
+    display: block; text-align: center; padding: 7px 0; border-radius: 6px;
+    cursor: pointer; font-weight: 550; color: var(--muted);
+  }
+  .segmented input:checked + span { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .groups { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  .groups label { display: flex; align-items: center; gap: 7px; padding: 5px 0; cursor: pointer; }
+  .groups input { margin: 0; accent-color: var(--accent); }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  button.primary {
+    flex: 1; height: 36px; border: 0; border-radius: 8px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650;
+  }
+  button.primary:disabled { opacity: .55; cursor: progress; }
+  button.ghost {
+    height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: none; color: var(--fg); font: inherit; cursor: pointer;
+  }
+  .status { margin-top: 10px; min-height: 15px; color: var(--muted); }
+  .status.error { color: #d93025; }
+  .linkish {
+    margin-top: 2px; background: none; border: 0; padding: 0; cursor: pointer;
+    color: var(--accent); font: inherit; text-decoration: underline;
+  }
+</style>
+
+<h1>Personal App — Screen Recreator</h1>
+<p class="sub">Redraws the app's screens as editable Figma frames, using the same Material&nbsp;3 scheme the app generates from your seed colour.</p>
+
+<fieldset>
+  <legend>Seed colour</legend>
+  <div class="seed-row">
+    <input type="color" id="seedPicker" value="#2196F3" aria-label="Seed colour">
+    <input type="text" id="seedHex" value="#2196F3" maxlength="7" spellcheck="false" aria-label="Seed colour hex">
+  </div>
+  <div class="swatches" id="swatches"></div>
+</fieldset>
+
+<fieldset>
+  <legend>Theme</legend>
+  <div class="segmented">
+    <label><input type="radio" name="mode" value="light" checked><span>Light</span></label>
+    <label><input type="radio" name="mode" value="dark"><span>Dark</span></label>
+    <label><input type="radio" name="mode" value="both"><span>Both</span></label>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Screens</legend>
+  <div class="groups" id="groups"></div>
+  <button class="linkish" id="toggleAll" type="button">Clear all</button>
+</fieldset>
+
+<div class="actions">
+  <button class="primary" id="run">Generate screens</button>
+  <button class="ghost" id="close">Close</button>
+</div>
+<div class="status" id="status"></div>
+
+<script>
+  var GROUPS = ['Onboarding', 'Notes', 'Habits', 'Calendar', 'Calculator', 'Life', 'Settings'];
+  // The app's own preset seeds, from lib/widgets/app_color_picker.dart.
+  var PRESETS = ['#2196F3', '#3F51B5', '#009688', '#4CAF50', '#FF9800',
+                 '#F44336', '#E91E63', '#9C27B0', '#607D8B', '#795548'];
+
+  var groupsEl = document.getElementById('groups');
+  GROUPS.forEach(function (name) {
+    var label = document.createElement('label');
+    label.innerHTML = '<input type="checkbox" value="' + name + '" checked><span>' + name + '</span>';
+    groupsEl.appendChild(label);
+  });
+
+  var picker = document.getElementById('seedPicker');
+  var hex = document.getElementById('seedHex');
+  var status = document.getElementById('status');
+  var run = document.getElementById('run');
+
+  var swatchesEl = document.getElementById('swatches');
+  PRESETS.forEach(function (colour) {
+    var button = document.createElement('button');
+    button.className = 'swatch';
+    button.type = 'button';
+    button.style.background = colour;
+    button.title = colour;
+    button.onclick = function () { picker.value = colour; hex.value = colour; };
+    swatchesEl.appendChild(button);
+  });
+
+  picker.oninput = function () { hex.value = picker.value.toUpperCase(); };
+  hex.oninput = function () {
+    var value = hex.value.trim();
+    if (/^#?[0-9a-fA-F]{6}$/.test(value)) {
+      picker.value = value.charAt(0) === '#' ? value : '#' + value;
+    }
+  };
+
+  var toggleAll = document.getElementById('toggleAll');
+  toggleAll.onclick = function () {
+    var boxes = groupsEl.querySelectorAll('input');
+    var turningOff = toggleAll.textContent === 'Clear all';
+    boxes.forEach(function (box) { box.checked = !turningOff; });
+    toggleAll.textContent = turningOff ? 'Select all' : 'Clear all';
+  };
+
+  run.onclick = function () {
+    var groups = [];
+    groupsEl.querySelectorAll('input:checked').forEach(function (box) { groups.push(box.value); });
+    if (!groups.length) {
+      status.className = 'status error';
+      status.textContent = 'Pick at least one group of screens.';
+      return;
+    }
+    var value = hex.value.trim();
+    if (!/^#?[0-9a-fA-F]{6}$/.test(value)) {
+      status.className = 'status error';
+      status.textContent = 'That seed colour is not a 6-digit hex value.';
+      return;
+    }
+    var seed = value.charAt(0) === '#' ? value : '#' + value;
+    var mode = document.querySelector('input[name="mode"]:checked').value;
+
+    run.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Drawing screens…';
+    parent.postMessage({ pluginMessage: { type: 'generate', seed: seed, mode: mode, groups: groups } }, '*');
+  };
+
+  document.getElementById('close').onclick = function () {
+    parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*');
+  };
+
+  onmessage = function (event) {
+    var msg = event.data.pluginMessage;
+    if (!msg) return;
+    run.disabled = false;
+    if (msg.type === 'done') {
+      status.className = 'status';
+      status.textContent = 'Done — ' + msg.count + ' screens drawn.';
+    } else if (msg.type === 'error') {
+      status.className = 'status error';
+      status.textContent = msg.message;
+    }
+  };
+</script>

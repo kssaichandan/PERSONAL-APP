@@ -1,0 +1,13 @@
+{
+  "name": "Personal App — Screen Recreator",
+  "id": "personal-app-screen-recreator",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "reasoning": "Everything is drawn locally from the app's own design tokens. The plugin never makes a network request."
+  }
+}
