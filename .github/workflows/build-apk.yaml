@@ -28,7 +28,23 @@ jobs:
       - name: Test (accessibility - dark)
         run: flutter test test/accessibility_test.dart --dart-define=DARK=true
       - run: flutter build apk --debug
-      - uses: actions/upload-artifact@v4
+
+      # The debug APK is ~90 MB and this plan allows 500 MB of Actions artifact
+      # storage, so roughly six runs filled the quota and every run after that
+      # failed on upload — even though the build itself had succeeded.
+      #
+      # The artifact is only really useful for installing a pull request before
+      # merging it, so it is uploaded only there, expires after a week instead
+      # of the 90-day default, and cannot fail the job: `flutter build apk`
+      # above is the signal that the build works. Release APKs are published by
+      # release.yaml to GitHub Releases, which has separate storage and is not
+      # affected by this quota.
+      - name: Upload debug APK (pull requests only)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: app-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
