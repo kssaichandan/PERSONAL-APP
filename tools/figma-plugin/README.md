@@ -15,11 +15,12 @@ you can select, restyle and pull into a component library.
 Figma desktop app only — plugin development is not available in the browser.
 
 1. **Get the files.** Clone the repo, or download it as a ZIP from GitHub and
-   unzip it. You need the `figma/` folder; the rest of the repo is the app
-   itself.
+   unzip it. You need the `tools/figma-plugin/` folder; the rest of the repo is
+   the app itself.
 2. Open the **Figma desktop app** and open (or create) any file.
 3. Menu → **Plugins → Development → Import plugin from manifest…**
-4. Choose **`figma/manifest.json`** from the folder you just downloaded.
+4. Choose **`tools/figma-plugin/manifest.json`** from the folder you just
+   downloaded.
 5. The plugin now appears under **Plugins → Development → Personal App — Screen
    Recreator**. Run it from there.
 
@@ -100,7 +101,7 @@ Sources live in `src/` and are concatenated into `code.js` — Figma plugins get
 no module loader, so the split is for readability only.
 
 ```bash
-cd figma
+cd tools/figma-plugin
 node build.js        # rebuild code.js from src/*.js
 npm test             # build, then run every builder against a stubbed Figma API
 npm run audit        # build, then report content overflowing its frame
