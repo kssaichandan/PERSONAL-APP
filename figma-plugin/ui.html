@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lo-Fi Wireframer</title>
+<style>
+  /* Figma injects --figma-color-* when the manifest asks for themeColors, so the
+     panel follows the editor's light/dark setting without a theme toggle. */
+  :root {
+    --bg: var(--figma-color-bg, #ffffff);
+    --bg-sunken: var(--figma-color-bg-secondary, #f5f5f5);
+    --bg-hover: var(--figma-color-bg-hover, #f0f0f0);
+    --text: var(--figma-color-text, #1a1a1a);
+    --text-dim: var(--figma-color-text-secondary, #7a7a7a);
+    --line: var(--figma-color-border, #e0e0e0);
+    --accent: var(--figma-color-bg-brand, #2c2c2c);
+    --accent-text: var(--figma-color-text-onbrand, #ffffff);
+    --danger: var(--figma-color-text-danger, #b3261e);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column;
+    font: 11px/1.45 Inter, "SF Pro Text", -apple-system, system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  header { padding: 12px 14px 10px; border-bottom: 1px solid var(--line); flex: 0 0 auto; }
+  h1 { font-size: 12px; font-weight: 650; margin: 0 0 2px; letter-spacing: -0.1px; }
+  .sub { color: var(--text-dim); font-size: 10px; }
+  main { flex: 1 1 auto; overflow-y: auto; padding: 12px 14px 4px; }
+  footer {
+    flex: 0 0 auto; padding: 10px 14px 12px;
+    border-top: 1px solid var(--line); background: var(--bg);
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .field { margin-bottom: 12px; }
+  label.cap {
+    display: block; font-size: 9px; font-weight: 650; letter-spacing: 0.5px;
+    text-transform: uppercase; color: var(--text-dim); margin-bottom: 5px;
+  }
+  select, input[type="text"], input[type="number"] {
+    width: 100%; height: 30px; padding: 0 8px; font: inherit;
+    color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 4px;
+  }
+  select:focus, input:focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1 1 0; min-width: 0; }
+  #customWrap { display: none; margin-top: 7px; }
+  #customWrap.on { display: flex; }
+
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .quick button {
+    font: inherit; font-size: 10px; padding: 4px 9px; cursor: pointer;
+    background: var(--bg-sunken); color: var(--text);
+    border: 1px solid var(--line); border-radius: 999px;
+  }
+  .quick button:hover { background: var(--bg-hover); }
+
+  .group-title {
+    display: flex; align-items: baseline; gap: 6px;
+    font-size: 9px; font-weight: 650; letter-spacing: 0.5px; text-transform: uppercase;
+    color: var(--text-dim); margin: 14px 0 6px;
+  }
+  .group-title:first-child { margin-top: 0; }
+  .count { font-weight: 400; letter-spacing: 0; text-transform: none; }
+
+  .item { display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
+  .item:hover { background: var(--bg-hover); }
+  .item input { margin: 1px 0 0; flex: 0 0 auto; accent-color: var(--accent); }
+  .item .name { font-size: 11px; }
+  .item.hidden { display: none; }
+
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+  .opt { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; font-size: 10px; }
+  .opt input { accent-color: var(--accent); margin: 0; }
+
+  button.primary, button.ghost {
+    width: 100%; height: 32px; font: inherit; font-weight: 600; font-size: 11px;
+    border-radius: 6px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: var(--accent-text); border: none; }
+  button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+  button.ghost:hover { background: var(--bg-hover); }
+  button.primary:disabled { opacity: 0.5; cursor: default; }
+  .msg { font-size: 10px; color: var(--text-dim); min-height: 13px; }
+  .msg.err { color: var(--danger); }
+  hr { border: none; border-top: 1px solid var(--line); margin: 14px 0; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Lo-Fi Wireframer</h1>
+    <div class="sub">Greyscale, boxy, editable. Structure first &mdash; no colour, no polish.</div>
+  </header>
+
+  <main>
+    <div class="field">
+      <label class="cap" for="device">Frame size</label>
+      <select id="device"></select>
+      <div class="row" id="customWrap">
+        <input type="number" id="cw" min="240" max="4000" value="393" aria-label="Custom width">
+        <input type="number" id="ch" min="320" max="4000" value="852" aria-label="Custom height">
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="cap" for="filter">Screens</label>
+      <input type="text" id="filter" placeholder="Filter&hellip;" autocomplete="off">
+    </div>
+
+    <div class="quick">
+      <button data-quick="app">All 6 app screens</button>
+      <button data-quick="all">Select all</button>
+      <button data-quick="none">Clear</button>
+    </div>
+
+    <div id="list"></div>
+
+    <hr>
+
+    <div class="field">
+      <label class="cap">Options</label>
+      <div class="opts">
+        <label class="opt"><input type="checkbox" id="optGreek"> Greek the body text</label>
+        <label class="opt"><input type="checkbox" id="optStatus" checked> Status bar</label>
+        <label class="opt"><input type="checkbox" id="optNav" checked> Bottom nav</label>
+        <label class="opt"><input type="checkbox" id="optNotes"> Design notes</label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="cap" for="round">Corners</label>
+      <select id="round">
+        <option value="sharp">Sharp &mdash; classic wireframe</option>
+        <option value="app">Match this app&rsquo;s radii (20 / 16 / 28)</option>
+      </select>
+    </div>
+  </main>
+
+  <footer>
+    <div class="msg" id="msg"></div>
+    <button class="primary" id="go">Generate wireframes</button>
+    <button class="ghost" id="kit">Add the component kit</button>
+  </footer>
+
+<script>
+(function () {
+  var DEVICES = [
+    { label: 'Phone — 393 × 852', w: 393, h: 852 },
+    { label: 'Phone — 360 × 800', w: 360, h: 800 },
+    { label: 'Phone — 375 × 667 (small)', w: 375, h: 667 },
+    { label: 'This app — 393 × 873', w: 393, h: 873 },
+    { label: 'Tablet — 834 × 1112', w: 834, h: 1112 },
+    { label: 'Custom…', w: 393, h: 852, custom: true }
+  ];
+  var GROUP_ORDER = ['This app', 'Screens', 'Flows'];
+  var templates = [];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var deviceSel = $('device');
+  var customWrap = $('customWrap');
+  var listEl = $('list');
+  var msgEl = $('msg');
+
+  DEVICES.forEach(function (d, i) {
+    var o = document.createElement('option');
+    o.value = String(i);
+    o.textContent = d.label;
+    deviceSel.appendChild(o);
+  });
+  deviceSel.addEventListener('change', function () {
+    customWrap.className = DEVICES[+deviceSel.value].custom ? 'row on' : 'row';
+  });
+
+  function device() {
+    var d = DEVICES[+deviceSel.value];
+    if (!d.custom) return { w: d.w, h: d.h };
+    var w = Math.max(240, Math.min(4000, parseInt($('cw').value, 10) || 393));
+    var h = Math.max(320, Math.min(4000, parseInt($('ch').value, 10) || 852));
+    return { w: w, h: h };
+  }
+
+  function options() {
+    return {
+      greek: $('optGreek').checked,
+      statusBar: $('optStatus').checked,
+      nav: $('optNav').checked,
+      annotate: $('optNotes').checked,
+      roundness: $('round').value
+    };
+  }
+
+  function render() {
+    listEl.innerHTML = '';
+    var groups = {};
+    templates.forEach(function (t) {
+      (groups[t.group] = groups[t.group] || []).push(t);
+    });
+    var names = GROUP_ORDER.filter(function (g) { return groups[g]; })
+      .concat(Object.keys(groups).filter(function (g) { return GROUP_ORDER.indexOf(g) === -1; }));
+
+    names.forEach(function (g) {
+      var h = document.createElement('div');
+      h.className = 'group-title';
+      h.innerHTML = g + ' <span class="count">' + groups[g].length + '</span>';
+      listEl.appendChild(h);
+      groups[g].forEach(function (t) {
+        var row = document.createElement('label');
+        row.className = 'item';
+        row.dataset.id = t.id;
+        row.dataset.group = g;
+        row.dataset.search = (t.label + ' ' + g).toLowerCase();
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = t.id;
+        if (g === 'This app' && t.id.indexOf('Empty') === -1 && t.id !== 'appCalcSci') cb.checked = true;
+        var span = document.createElement('span');
+        span.className = 'name';
+        span.textContent = t.label;
+        row.appendChild(cb);
+        row.appendChild(span);
+        listEl.appendChild(row);
+      });
+    });
+  }
+
+  function boxes() {
+    return Array.prototype.slice.call(listEl.querySelectorAll('input[type=checkbox]'));
+  }
+  function selected() {
+    return boxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+  }
+
+  $('filter').addEventListener('input', function (e) {
+    var q = e.target.value.trim().toLowerCase();
+    Array.prototype.forEach.call(listEl.querySelectorAll('.item'), function (row) {
+      row.className = (!q || row.dataset.search.indexOf(q) !== -1) ? 'item' : 'item hidden';
+    });
+  });
+
+  document.querySelector('.quick').addEventListener('click', function (e) {
+    var kind = e.target && e.target.dataset && e.target.dataset.quick;
+    if (!kind) return;
+    if (kind === 'none') boxes().forEach(function (b) { b.checked = false; });
+    if (kind === 'all') boxes().forEach(function (b) { b.checked = true; });
+    if (kind === 'app') {
+      var six = ['appNotes', 'appHabits', 'appCalendar', 'appCalc', 'appLife', 'appSettings'];
+      boxes().forEach(function (b) { b.checked = six.indexOf(b.value) !== -1; });
+    }
+  });
+
+  function send(message) {
+    parent.postMessage({ pluginMessage: message }, '*');
+  }
+  function say(text, isError) {
+    msgEl.textContent = text || '';
+    msgEl.className = isError ? 'msg err' : 'msg';
+  }
+
+  $('go').addEventListener('click', function () {
+    var ids = selected();
+    if (!ids.length) { say('Pick at least one screen.', true); return; }
+    $('go').disabled = true;
+    say('Generating ' + ids.length + '…');
+    send({ type: 'generate', ids: ids, device: device(), options: options() });
+  });
+
+  $('kit').addEventListener('click', function () {
+    say('Adding the kit…');
+    send({ type: 'kit', options: options() });
+  });
+
+  window.onmessage = function (event) {
+    var msg = event.data && event.data.pluginMessage;
+    if (!msg) return;
+    if (msg.type === 'index') { templates = msg.templates || []; render(); return; }
+    if (msg.type === 'done') {
+      $('go').disabled = false;
+      say(msg.count + (msg.count === 1 ? ' frame added.' : ' frames added.'));
+      return;
+    }
+    if (msg.type === 'error') {
+      $('go').disabled = false;
+      say(msg.message || 'Something went wrong.', true);
+    }
+  };
+
+  send({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

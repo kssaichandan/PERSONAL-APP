@@ -1,0 +1,10 @@
+{
+  "name": "lofi-wireframer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Figma plugin that generates greyscale low-fidelity wireframes.",
+  "scripts": {
+    "test": "node test/run.js",
+    "preview": "node test/run.js --svg"
+  }
+}
