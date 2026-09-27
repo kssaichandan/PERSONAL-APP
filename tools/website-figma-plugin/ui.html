@@ -1,0 +1,131 @@
+<style>
+  :root {
+    --bg:#fff; --fg:#1b1b1f; --muted:#5f6368; --line:#e3e3e7;
+    --field:#f4f4f7; --accent:#1f2328; --accent-ink:#fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#2c2c2c; --fg:#e9e9ec; --muted:#a3a3a9; --line:#444448;
+      --field:#383838; --accent:#e9e9ec; --accent-ink:#1b1b1f;
+    }
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; padding:16px; background:var(--bg); color:var(--fg);
+    font:11px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  }
+  h1 { font-size:13px; font-weight:650; margin:0 0 2px; letter-spacing:-.2px; }
+  p.sub { margin:0 0 16px; color:var(--muted); }
+  fieldset { border:0; margin:0 0 16px; padding:0; }
+  legend { padding:0 0 8px; font-weight:650; font-size:10px; letter-spacing:.7px;
+           text-transform:uppercase; color:var(--muted); }
+  .segmented { display:flex; gap:4px; background:var(--field); padding:3px; border-radius:9px; }
+  .segmented label { flex:1; }
+  .segmented input { position:absolute; opacity:0; pointer-events:none; }
+  .segmented span { display:block; text-align:center; padding:7px 0; border-radius:6px;
+                    cursor:pointer; font-weight:550; color:var(--muted); }
+  .segmented input:checked + span { background:var(--bg); color:var(--fg); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .screens { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; }
+  .screens label { display:flex; align-items:center; gap:7px; padding:5px 0; cursor:pointer; }
+  .screens input { margin:0; accent-color:var(--accent); }
+  .check { display:flex; align-items:center; gap:8px; cursor:pointer; padding:4px 0; }
+  .check input { margin:0; accent-color:var(--accent); }
+  .hint { color:var(--muted); margin:4px 0 0 22px; }
+  .actions { display:flex; gap:8px; align-items:center; }
+  button.primary { flex:1; height:36px; border:0; border-radius:8px; cursor:pointer;
+                   background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:650; }
+  button.primary:disabled { opacity:.55; cursor:progress; }
+  button.ghost { height:36px; padding:0 12px; border:1px solid var(--line); border-radius:8px;
+                 background:none; color:var(--fg); font:inherit; cursor:pointer; }
+  .status { margin-top:10px; min-height:15px; color:var(--muted); }
+  .status.error { color:#d93025; }
+  .linkish { margin-top:2px; background:none; border:0; padding:0; cursor:pointer;
+             color:var(--fg); font:inherit; text-decoration:underline; }
+</style>
+
+<h1>Website Wireframes</h1>
+<p class="sub">Low-fidelity layouts for the six sections of Personal App, laid out as a desktop website. Greyscale, placeholder copy, no icon set.</p>
+
+<fieldset>
+  <legend>Viewport</legend>
+  <div class="segmented">
+    <label><input type="radio" name="vp" value="Desktop" checked><span>Desktop</span></label>
+    <label><input type="radio" name="vp" value="Laptop"><span>Laptop</span></label>
+    <label><input type="radio" name="vp" value="Tablet"><span>Tablet</span></label>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend>Screens</legend>
+  <div class="screens" id="screens"></div>
+  <button class="linkish" id="toggleAll" type="button">Clear all</button>
+</fieldset>
+
+<fieldset>
+  <legend>Options</legend>
+  <label class="check"><input type="checkbox" id="annot" checked><span>Numbered annotations</span></label>
+  <div class="hint">Adds a notes column beside each board explaining the layout decisions.</div>
+</fieldset>
+
+<div class="actions">
+  <button class="primary" id="run">Draw wireframes</button>
+  <button class="ghost" id="close">Close</button>
+</div>
+<div class="status" id="status"></div>
+
+<script>
+  var SCREENS = ['Notes','Habits','Calendar','Calculator','Life','Settings'];
+  var screensEl = document.getElementById('screens');
+  SCREENS.forEach(function (name) {
+    var l = document.createElement('label');
+    l.innerHTML = '<input type="checkbox" value="' + name + '" checked><span>' + name + '</span>';
+    screensEl.appendChild(l);
+  });
+
+  var status = document.getElementById('status');
+  var run = document.getElementById('run');
+  var toggleAll = document.getElementById('toggleAll');
+
+  toggleAll.onclick = function () {
+    var boxes = screensEl.querySelectorAll('input');
+    var off = toggleAll.textContent === 'Clear all';
+    boxes.forEach(function (b) { b.checked = !off; });
+    toggleAll.textContent = off ? 'Select all' : 'Clear all';
+  };
+
+  run.onclick = function () {
+    var screens = [];
+    screensEl.querySelectorAll('input:checked').forEach(function (b) { screens.push(b.value); });
+    if (!screens.length) {
+      status.className = 'status error';
+      status.textContent = 'Pick at least one screen.';
+      return;
+    }
+    run.disabled = true;
+    status.className = 'status';
+    status.textContent = 'Drawing…';
+    parent.postMessage({ pluginMessage: {
+      type: 'generate',
+      viewport: document.querySelector('input[name="vp"]:checked').value,
+      screens: screens,
+      annotations: document.getElementById('annot').checked,
+    } }, '*');
+  };
+
+  document.getElementById('close').onclick = function () {
+    parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*');
+  };
+
+  onmessage = function (event) {
+    var msg = event.data.pluginMessage;
+    if (!msg) return;
+    run.disabled = false;
+    if (msg.type === 'done') {
+      status.className = 'status';
+      status.textContent = 'Done — ' + msg.count + ' wireframes drawn.';
+    } else if (msg.type === 'error') {
+      status.className = 'status error';
+      status.textContent = msg.message;
+    }
+  };
+</script>

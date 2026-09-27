@@ -1,100 +1,171 @@
-# 📱 Personal App — Ultimate Personal Productivity Suite
+# 📱 Personal App
 
-> A handcrafted, high-performance personal productivity suite built with Flutter 3.27 & Material Design 3. Featuring rich text notes, habit streak heatmaps, dynamic category calendar agendas, scientific calculator, life journey analytics, and custom theme engines.
+> A handcrafted personal productivity suite for Android — rich-text notes, habit
+> streaks and heatmaps, a category calendar, a scientific calculator and life
+> analytics. Built with Flutter and Material 3, with every screen held to an
+> automated layout and accessibility gate.
+
+**All data stays on the device.** There is no account, no server and no network
+call: everything lives in a local SQLite database you can export and re-import
+as a single JSON file.
 
 ---
 
-## ⚡ Quick Download
-
-Download the latest release directly to your Android device:
+## ⚡ Download
 
 <div align="center">
 
 [![Download APK](https://img.shields.io/badge/⚡_Direct_Download-Latest_Android_APK-2EA44F?style=for-the-badge&logo=android&logoColor=white)](https://github.com/kssaichandan/PERSONAL-APP/releases/latest/download/app-release.apk)
 [![All Releases](https://img.shields.io/badge/📦_GitHub-Releases_Page-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/kssaichandan/PERSONAL-APP/releases)
 
-**[📥 Click Here to Download Latest APK (`app-release.apk`)](https://github.com/kssaichandan/PERSONAL-APP/releases/latest/download/app-release.apk)**  
-*(Also view all changelogs & versions on the **[GitHub Releases Page](https://github.com/kssaichandan/PERSONAL-APP/releases)**)*
+**[📥 Download the latest APK (`app-release.apk`)](https://github.com/kssaichandan/PERSONAL-APP/releases/latest/download/app-release.apk)**
 
-*(Compatible with Android 8.0+ / API level 26+)*
+*Android 8.0+ (API 26). Changelogs on the [Releases page](https://github.com/kssaichandan/PERSONAL-APP/releases).*
 
 </div>
 
 ---
 
-## ✨ Highlights & Features
+## ✨ Features
 
-### 📝 Notes Engine
-- **Rich Text Editing**: Full formatting powered by Flutter Quill (headers, lists, bold, italics, code blocks).
-- **Glassmorphic Search**: Floating pill search bar with real-time query filtering.
-- **Universal Priority Badges**: Priority tagging (**High** 🔴 Crimson Fire, **Medium** 🟠 Amber Bolt, **Low** 🔵 Cyan Arrow) rendered in both Grid and List modes.
-- **Dual-Direction Gestures**: Swipe Right to Pin/Unpin notes, Swipe Left to move notes to Trash with tactile haptics.
-- **Trash Management**: Drag-handle bottom sheet with empty trash confirmation guards.
+### 📝 Notes
+- **Rich text** via Flutter Quill — headers, lists, bold, italics, code blocks
+- **Glassmorphic search** with real-time filtering across title and body
+- **Priority badges** — High 🔴, Medium 🟠, Low 🔵 — in both grid and list modes
+- **Swipe gestures** — right to pin, left to trash, with haptics
+- **Trash** with restore and a guarded empty-trash action
 
-### 🔥 Habit Tracker & Heatmaps
-- **Dynamic Gauge Card**: Animated `TweenAnimationBuilder` gauge counter with dynamic motivational micro-copy.
-- **Multi-Tier Flame Badges**: Spark (1-2 days), Blaze (3-6 days), Inferno (7-29 days), and Cosmic Fire (30+ days) streak badges.
-- **7-Column Heatmap Calendar**: Continuous squircle grid with 4-stage log intensity fills and tap-to-log interactivity.
-- **Drag & Reorder**: Continuous 1.06x scale transform feedback during habit list reordering.
+### 🔥 Habits
+- **Animated progress gauge** with motivational micro-copy that tracks completion
+- **Streak tiers** — Spark (1–2 days), Blaze (3–6), Inferno (7–29), Cosmic Fire (30+)
+- **Monthly heatmap** on a 7-column squircle grid with tap-to-log
+- **Three habit types** — yes/no, count-to-target, and free count
+- **Drag to reorder** with scale feedback
 
-### 📅 Calendar & Agenda Timeline
-- **Multi-View System**: Seamless animated transitions between **Month**, **Week**, **Day**, and **Agenda** views.
-- **Category Indicators**: Color-coded event category dots (**Work** 🔵, **Personal** 🟢, **Urgent** 🔴).
-- **Timeline Connectors**: Continuous timeline connector agenda list with duration badges and node markers.
-- **Recurrence Picker**: Recurrence options (**Daily**, **Weekly**, **Monthly**) with optional "Until Date" picker.
+### 📅 Calendar
+- **Four views** — Month, Week, Day and Agenda, with animated transitions
+- **Category colours** — Work 🔵, Personal 🟢, Urgent 🔴
+- **Agenda timeline** with connectors, duration badges and node markers
+- **Recurrence** — daily, weekly or monthly, with an optional end date
 
-### 𝄠 Scientific Calculator
-- **Dynamic Typography**: Auto-scaling expression & result display with comma-formatted numbers (`1,000,000`).
-- **Always-Visible Answer**: The display pane is height-guaranteed and bottom-anchored, so the result stays on screen on small phones, in scientific mode, and at large system font sizes — the keypad scrolls instead of squeezing it.
-- **Equation Retained**: After `=` the original equation (`7×8`) stays above the answer instead of being replaced by it.
-- **Accent Equals Key**: Primary dynamic seed color key fill for instantaneous equals action.
-- **Scientific Drawer**: Smooth sliding panel for trigonometric, logarithmic, root, and constant (`π`, `e`) operations.
-- **Expression History**: Slide-up history sheet with touch-to-reuse previous calculations.
+### 𝄠 Calculator
+- **Recursive-descent parser**, zero dependencies — correct operator precedence
+- **Answer always visible** — the display reserves a floor that grows with the
+  system font scale, so the result never gets squeezed off small screens
+- **Equation retained** — after `=`, `7×8` stays above the answer
+- **Scientific drawer** — trig, log, roots and constants (`π`, `e`)
+- **Memory keys** and a tap-to-reuse history sheet
 
-### ⏳ Life Journey Analytics
-- **LIVE Radar Pulse**: Dual-concentric pulse wave badge indicating real-time life tracking, muted automatically while the tab is off screen so it costs no battery in the background.
-- **Time Unit Cards**: Responsive year, month, and day metric cards with soft glassmorphic borders.
-- **Progress Meter**: Dynamic smooth color interpolation (`Color.lerp`) from primary to tertiary to warning colors.
+### ⏳ Life Journey
+- **Live counters** — years, months, days down to the second
+- **Progress meter** that interpolates colour as the percentage climbs
+- **Battery-aware** — the per-second ticker stops while the tab is off screen
 
-### 🎨 Custom Theme System
-- **Dynamic Seed Color Picker**: Interactive 2D gradient color picker with live hexadecimal input.
-- **Theme Preview Cards**: Interactive phone screen previews for Light, Dark, and System modes.
-- **Granular Controls**: Dynamic notification permissions, backup import/export, and data wipes.
-
----
-
-## 🛠️ Technology Stack
-
-- **Framework**: Flutter 3.27+ / Dart 3.7+
-- **Layout Safety Net**: `test/layout_regression_test.dart` pumps every screen, editor, dialog and sheet across 6 device sizes x 2 text scales x 2 calculator modes, in light and dark, empty and populated, and fails on any overflow
-- **Accessibility Gate**: `test/accessibility_test.dart` holds every screen to Flutter's tap-target-size, labelled-tap-target and WCAG AA text-contrast guidelines in both themes
-- **FAB Clearance**: `test/fab_clearance_test.dart` scrolls the Notes and Calendar lists to the end and asserts the last row lifts clear of the floating action button
-- **Design System**: Material Design 3 (M3) Dynamic Color Schemes (`ColorScheme.fromSeed`)
-- **State Management**: `provider` 6.1.5
-- **Database Storage**: SQLite via `sqflite` 2.4.0
-- **Rich Text Editor**: `flutter_quill` 11.0.0
-- **Notifications**: `flutter_local_notifications` 18.0.0 + `timezone`
+### 🎨 Theming
+- **Dynamic seed colour** — a 2D gradient picker with live hex input, feeding
+  `ColorScheme.fromSeed`
+- **Light / Dark / System** with interactive preview cards
+- **Backup and restore** — export everything to JSON, import it back
 
 ---
 
-## ⚙️ Development & Build
+## 🛠 Tech stack
+
+| | |
+| --- | --- |
+| **Framework** | Flutter 3.27+ / Dart 3.7+ |
+| **Design** | Material 3, `ColorScheme.fromSeed` dynamic colour |
+| **State** | `provider` 6.1 |
+| **Storage** | SQLite via `sqflite` 2.4 |
+| **Editor** | `flutter_quill` 11.0 |
+| **Notifications** | `flutter_local_notifications` 18.0 + `timezone` |
+
+### Quality gates
+
+Every one of these runs in CI on each push and pull request:
+
+- **`test/layout_regression_test.dart`** — pumps every screen, editor, dialog
+  and sheet across 6 device sizes × 2 text scales × 2 calculator modes, light
+  and dark, empty and populated, and fails on any overflow
+- **`test/accessibility_test.dart`** — holds every screen to Flutter's
+  tap-target-size, labelled-tap-target and WCAG AA contrast guidelines, in both
+  themes
+- **`test/fab_clearance_test.dart`** — scrolls the Notes and Calendar lists to
+  the end and asserts the last row clears the floating action button
+- **`test/background_ticking_test.dart`** — asserts the Life tab's per-second
+  work stops while it is off screen
+
+---
+
+## ⚙️ Build it yourself
 
 ```bash
-# 1. Fetch dependencies
-flutter pub get
-
-# 2. Run static code analyzer
-flutter analyze
-
-# 3. Execute unit, widget, layout-regression and accessibility suites (111/111 tests)
-flutter test
-
-# 4. Build release APK for Android
+flutter pub get          # fetch dependencies
+flutter analyze          # static analysis
+flutter test             # unit, widget, layout and accessibility suites
 flutter build apk --release
 ```
 
+On Windows, `tools/setup-windows.ps1` installs the Flutter SDK and generates the
+platform files in one step.
+
 ---
 
-## 📄 License
+## 📁 Repository layout
 
-Distributed under the MIT License. See `LICENSE` for details.
+```
+├── lib/                      Application source
+│   ├── main.dart               Entry point, providers, navigation shell
+│   ├── database.dart           SQLite schema and migrations
+│   ├── features/               One file per feature (notes, habits, …)
+│   ├── services/               Notification scheduling
+│   ├── theme/                  Material 3 theme definitions
+│   ├── utils/                  Small shared helpers
+│   └── widgets/                Reusable widgets (colour picker)
+│
+├── test/                     Unit, widget, layout and accessibility suites
+├── integration_test/         End-to-end critical flows
+├── android/                  Android platform project
+├── assets/                   App and adaptive launcher icons
+│
+├── docs/                     Everything that is not source — see docs/README.md
+│   ├── case-studies/           Long-form write-ups (HTML + PDF)
+│   ├── design/                 Wireframes
+│   ├── development/            Roadmap, dev notes, audit history, specs
+│   └── architecture/           Generated code graph
+│
+└── tools/                    Developer tooling, not shipped in the app
+    ├── figma-plugin/           Redraws every app screen as editable Figma frames
+    ├── website-figma-plugin/   Low-fidelity wireframes for a website version
+    └── setup-windows.ps1       One-shot Windows dev setup
+```
+
+Only `lib/`, `test/`, `integration_test/`, `android/`, `assets/`,
+`pubspec.yaml` and `analysis_options.yaml` take part in the build. Everything
+under `docs/` and `tools/` is supporting material.
+
+---
+
+## 🎨 Figma plugins
+
+Two Figma plugins live under `tools/`, each installed the same way (Figma
+desktop → Plugins → Development → Import plugin from manifest).
+
+**[`figma-plugin/`](tools/figma-plugin/README.md) — the app, high fidelity.**
+Redraws all 34 mobile screens, including empty states, bottom sheets and
+dialogs, as native editable frames in light and dark. It regenerates the
+Material 3 palette from any seed colour using the same CAM16/HCT pipeline
+Flutter uses, so the mockups match what the app actually renders.
+
+**[`website-figma-plugin/`](tools/website-figma-plugin/README.md) — the website,
+low fidelity.** Draws greyscale wireframes for a desktop web version of the same
+six sections, with a wireframe key and numbered annotations explaining how each
+mobile pattern translates to web.
+
+---
+
+## 📄 Licence
+
+Intended to be distributed under the MIT Licence. **The `LICENSE` file has not
+been added yet** — until it is, no licence is actually granted. See
+[SECURITY.md](SECURITY.md) for how to report a vulnerability.

@@ -1,0 +1,13 @@
+{
+  "name": "Personal App — Website Wireframes",
+  "id": "personal-app-website-wireframes",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "reasoning": "Everything is drawn locally. The plugin never makes a network request."
+  }
+}
