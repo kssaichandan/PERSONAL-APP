@@ -5,6 +5,10 @@ fully editable. It's the counterpart to plugins that produce polished high-fidel
 screens. This one produces the rough structure you sketch *before* any colour or
 styling decisions.
 
+> Siblings: [`../figma-plugin/`](../figma-plugin/README.md) draws the same mobile
+> screens at **high** fidelity, and [`../website-figma-plugin/`](../website-figma-plugin/README.md)
+> draws low-fidelity wireframes for a **desktop website** version.
+
 ![The six app screens as generated](docs/preview-app-screens.png)
 
 ## What it makes
@@ -27,11 +31,11 @@ supports it.
 Figma only runs plugins under development in the **Figma desktop app**. The browser
 version can't load them.
 
-1. Download this repo (or just the `figma-plugin/` folder) to your computer.
+1. Download this repo (or just the `tools/mobile-lofi-figma-plugin/` folder) to your computer.
 2. Open the **Figma desktop app** and open any design file.
 3. Main menu (Figma logo, top-left) → **Plugins** → **Development** →
    **Import plugin from manifest…**
-4. Select `figma-plugin/manifest.json`.
+4. Select `tools/mobile-lofi-figma-plugin/manifest.json`.
 5. Run it: main menu → **Plugins** → **Development** → **Lo-Fi Wireframer**.
 
 You don't need to build or `npm install` anything. Figma loads `code.js` and
@@ -69,7 +73,7 @@ You don't need to build or `npm install` anything. Figma loads `code.js` and
 ## Verifying changes
 
 ```bash
-cd figma-plugin
+cd tools/mobile-lofi-figma-plugin
 node test/run.js          # structural checks, ~1 second
 node test/run.js --svg    # also writes SVG previews to test/out/
 ```
