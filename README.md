@@ -135,7 +135,7 @@ platform files in one step.
 │   └── architecture/           Generated code graph
 │
 └── tools/                    Developer tooling, not shipped in the app
-    ├── figma-plugin/           Redraws every app screen as editable Figma frames
+    ├── figma-plugin/           Every app screen at low, medium and high fidelity
     ├── mobile-lofi-figma-plugin/  Low-fidelity wireframes of the mobile app
     ├── website-figma-plugin/   Low-fidelity wireframes for a website version
     └── setup-windows.ps1       One-shot Windows dev setup
@@ -152,9 +152,12 @@ under `docs/` and `tools/` is supporting material.
 Three Figma plugins live under `tools/`, each installed the same way (Figma
 desktop → Plugins → Development → Import plugin from manifest).
 
-**[`figma-plugin/`](tools/figma-plugin/README.md) — the app, high fidelity.**
-Redraws all 34 mobile screens, including empty states, bottom sheets and
-dialogs, as native editable frames in light and dark. It regenerates the
+**[`figma-plugin/`](tools/figma-plugin/README.md) — the app, at low, medium
+and high fidelity.** Redraws all 34 mobile screens, including empty states,
+bottom sheets and dialogs, as native editable frames. Each screen can be drawn
+as a greyscale wireframe (low), a greyscale mock-up with real text and icons
+(medium) and the full-colour design in light and dark (high), stacked in one
+column so the progression reads top to bottom. It regenerates the
 Material 3 palette from any seed colour using the same CAM16/HCT pipeline
 Flutter uses, so the mockups match what the app actually renders.
 

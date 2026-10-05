@@ -5,6 +5,10 @@ frames: Onboarding, Notes, Habits, Calendar, Calculator, Life Journey and
 Settings — 34 boards in total, including the empty states, bottom sheets and
 dialogs, in light and dark.
 
+Every board can be drawn at **low, medium and high fidelity**, laid out so each
+screen's three versions stack in one column: the same layout, progressively
+more finished.
+
 Nothing is an image. Every board is real frames, Auto Layout, vectors and text
 you can select, restyle and pull into a component library.
 
@@ -29,16 +33,19 @@ Figma desktop app only — plugin development is not available in the browser.
 
 ## Use it
 
-The panel has three controls:
+The panel has four controls:
 
 | Control | What it does |
 | --- | --- |
+| **Fidelity** | Low, Medium and High; tick any combination. All three are ticked by default. See below. |
 | **Seed colour** | The same seed the app feeds to `ColorScheme.fromSeed`. Every colour on every board is regenerated from it. Ten presets are the app's own picker swatches; the hex field takes anything. |
-| **Theme** | Light, Dark, or Both. *Both* draws the full set twice, stacked. |
+| **Theme (high fidelity)** | Light, Dark, or Both for the High boards. *Both* draws High twice. Low and Medium are always drawn light: a greyscale dark-mode wireframe adds nothing. |
 | **Screens** | Which feature groups to draw. Handy when you only want to iterate on one area. |
 
-Press **Generate screens**. Boards are laid out in labelled bands, one row per
-feature, and the viewport zooms to fit. Run it again — with a different seed or
+Press **Generate screens**. Boards are laid out in labelled bands, one band per
+feature. With more than one fidelity ticked, each band has one labelled row per
+level (Low, then Medium, then High), so a screen's versions line up vertically.
+The viewport zooms to fit. Run it again — with a different seed or
 theme — and it draws a fresh set alongside, so you can compare.
 
 Each run takes a second or two and produces roughly 2,900 nodes per theme.
@@ -60,6 +67,31 @@ Each run takes a second or two and produces roughly 2,900 nodes per theme.
 Boards are 412 × 915 dp — a Pixel-class Android viewport, matching the app's
 logical pixel space 1:1, so measurements you take in Figma are the numbers you
 would write in Dart.
+
+---
+
+## Low, medium and high fidelity
+
+| Level | What you see | What is left out |
+| --- | --- | --- |
+| **Low** | Layout, hierarchy and navigation. Titles, labels, numbers and button text stay readable. | Colour (a five-step grey ramp), shadows, gradients, rounded corners above 4 dp, icons (grey dots), body copy (grey lines). |
+| **Medium** | Everything in Low, plus the real copy, real icons, type scale and spacing. | Colour, gradients and shadows. |
+| **High** | The screen as the app renders it, with the Material 3 scheme from your seed. | Nothing. |
+
+**How it works.** Medium and Low are not drawn by separate code. Each screen is
+built once at High fidelity, then `src/80-fidelity.js` converts the finished
+board in place. So the three levels cannot drift apart: every frame, every
+gap and every text box sits at the same position in all three.
+
+- **Medium greys keep contrast.** Each colour becomes the grey with the same
+  WCAG relative luminance. Contrast ratios are defined from luminance alone, so
+  every text-on-background pair keeps exactly the contrast it has in colour.
+- **Low greeks body copy only.** Regular-weight text of 24+ characters, and
+  bold text of 48+, becomes grey lines with the same footprint. Shorter text
+  and anything larger than 16 pt stays, because a wireframe whose navigation
+  cannot be read cannot be reviewed.
+- **High is untouched.** Ticking only High runs exactly the code path the
+  plugin had before fidelity levels existed, and produces identical output.
 
 ---
 
@@ -105,6 +137,7 @@ cd tools/figma-plugin
 node build.js        # rebuild code.js from src/*.js
 npm test             # build, then run every builder against a stubbed Figma API
 npm run audit        # build, then report content overflowing its frame
+node test/fidelity.js  # Low / Medium checks (also part of npm test)
 ```
 
 `test/figma-stub.js` is a small stand-in for the Figma scene API that validates
@@ -112,6 +145,12 @@ what the real one validates — colour ranges, enum values, fonts loaded before
 use, minimum node sizes — so a broken builder fails in the terminal rather than
 in front of you. `test/run.js` exercises all 34 screens across eight
 seed/theme combinations including the `#000000` and `#FFFFFF` edge cases.
+
+`test/fidelity.js` checks the Low and Medium boards against High: every node
+inside a board has the same size and position at all three levels; Medium
+keeps every word and icon; Low uses only the grey ramp, has no effects, greeks
+exactly the body copy, and its grey lines fit their boxes for wrapped text of
+every size; and High inside a mixed run is identical to a High-only run.
 
 `test/audit.js` walks the result and reports anything whose content exceeds its
 frame, in the spirit of the app's own `test/layout_regression_test.dart`. One
@@ -129,6 +168,7 @@ an un-rebuilt change will simply not appear.
 | `src/30-icons.js` | 64 outlined 24×24 glyphs |
 | `src/40-components.js` | App bar, nav bar, FAB, cards, list tiles, switches, chips, sheet and dialog scaffolds |
 | `src/5x-*.js` | One file per feature area |
+| `src/80-fidelity.js` | Converts a finished High board to Medium or Low |
 | `src/90-main.js` | UI message handling, band layout, entry point |
 
 ---

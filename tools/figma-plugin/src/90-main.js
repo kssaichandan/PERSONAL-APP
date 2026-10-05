@@ -94,10 +94,104 @@ function buildPass(seed, isDark, groups, heading, startY, schemes) {
   return layoutBands(startY, heading, schemes);
 }
 
+// --- Low / Medium / High ----------------------------------------------------
+// When Low or Medium is requested the boards are interleaved per feature: one
+// labelled row per fidelity, so each screen's Low, Medium and High versions sit
+// in the same column and read top to bottom as one progression.
+
+var ROW_GAP = 72;
+var ROW_LABEL_GAP = 40;
+
+function buildFidelityRow(label, level, seed, isDark, groups, schemes) {
+  BUILT = [];
+  IS_DARK = isDark;
+  S = buildScheme(seed, isDark);
+  groups.forEach(function (group) {
+    var builder = GROUP_BUILDERS[group];
+    if (!builder) return;
+    setGroup(group);
+    builder(schemes);
+  });
+  var entries = BUILT.slice();
+  entries.forEach(function (entry) {
+    applyFidelity(entry.frame, level);
+    entry.frame.name = entry.frame.name + ' \u00b7 ' + FIDELITY_SUFFIX[level] + (level === 'high' ? (isDark ? ' (dark)' : '') : '');
+  });
+  return { label: label, entries: entries };
+}
+
+function layoutFidelityRows(rows, heading, ink) {
+  var y = 0;
+  var title = Text(heading, { size: 48, weight: 800, tracking: -1, color: ink });
+  title.name = 'Heading / ' + heading;
+  title.x = 0;
+  title.y = y;
+  y += 96;
+
+  GROUP_ORDER.forEach(function (group) {
+    var present = rows.filter(function (row) {
+      return row.entries.some(function (e) { return e.group === group; });
+    });
+    if (!present.length) return;
+
+    var label = Text(group, { size: 28, weight: 700, tracking: -0.5, color: ink });
+    label.name = 'Label / ' + group;
+    label.x = 0;
+    label.y = y;
+    y += LABEL_GAP;
+
+    present.forEach(function (row) {
+      var rowLabel = Text(row.label, { size: 18, weight: 600, color: ink });
+      rowLabel.name = 'Label / ' + group + ' / ' + row.label;
+      rowLabel.x = 0;
+      rowLabel.y = y;
+      y += ROW_LABEL_GAP;
+
+      var x = 0;
+      var tallest = 0;
+      row.entries.forEach(function (entry) {
+        if (entry.group !== group) return;
+        entry.frame.x = x;
+        entry.frame.y = y;
+        x += entry.frame.width + FRAME_GAP;
+        if (entry.frame.height > tallest) tallest = entry.frame.height;
+      });
+      y += tallest + ROW_GAP;
+    });
+    y += BAND_GAP - ROW_GAP;
+  });
+  return y;
+}
+
+function generateFidelities(seed, groups, mode, levels, schemes) {
+  var rows = [];
+  // Wireframes are drawn on the light scheme: a greyscale dark-mode wireframe
+  // says nothing a light one does not. The theme choice applies to High.
+  if (levels.indexOf('low') !== -1) rows.push(buildFidelityRow('Low fidelity', 'low', seed, false, groups, schemes));
+  if (levels.indexOf('medium') !== -1) rows.push(buildFidelityRow('Medium fidelity', 'medium', seed, false, groups, schemes));
+  if (levels.indexOf('high') !== -1) {
+    if (mode === 'light' || mode === 'both') {
+      rows.push(buildFidelityRow(mode === 'both' ? 'High fidelity \u00b7 light' : 'High fidelity', 'high', seed, false, groups, schemes));
+    }
+    if (mode === 'dark' || mode === 'both') {
+      rows.push(buildFidelityRow(mode === 'both' ? 'High fidelity \u00b7 dark' : 'High fidelity', 'high', seed, true, groups, schemes));
+    }
+  }
+  layoutFidelityRows(rows, 'Low \u00b7 Medium \u00b7 High fidelity', schemes.ink);
+  var total = 0;
+  rows.forEach(function (row) { total += row.entries.length; });
+  return total;
+}
+
 function generate(msg) {
   var seed = msg.seed || '#2196F3';
   var groups = (msg.groups && msg.groups.length) ? msg.groups : GROUP_ORDER.slice();
   var mode = msg.mode || 'light';
+  var levels = (msg.fidelities && msg.fidelities.length)
+    ? msg.fidelities.filter(function (l) { return FIDELITY_LEVELS.indexOf(l) !== -1; })
+    : ['high'];
+  if (!levels.length) levels = ['high'];
+  var highOnly = levels.length === 1 && levels[0] === 'high';
 
   // The Settings theme previews need both schemes regardless of which mode is
   // being drawn, and the band headings need a colour that reads on the canvas.
@@ -110,6 +204,13 @@ function generate(msg) {
   return resolveFonts().then(function () {
     var page = figma.currentPage;
     page.name = 'Personal App — ' + seed;
+
+    if (!highOnly) {
+      var drawn = generateFidelities(seed, groups, mode, levels, schemes);
+      var boards = page.children.filter(function (n) { return n.type === 'FRAME'; });
+      if (boards.length) figma.viewport.scrollAndZoomIntoView(boards);
+      return drawn;
+    }
 
     var y = 0;
     var total = 0;
@@ -133,7 +234,7 @@ function generate(msg) {
   });
 }
 
-figma.showUI(__html__, { width: 340, height: 596, themeColors: true });
+figma.showUI(__html__, { width: 340, height: 660, themeColors: true });
 
 figma.ui.onmessage = function (msg) {
   if (msg.type === 'cancel') {

@@ -8,7 +8,8 @@ Seven boards: a wireframe key plus one page per section, each with a numbered
 annotation column explaining the layout decisions.
 
 > This is the **lo-fi** plugin. Its sibling, [`../figma-plugin/`](../figma-plugin/README.md),
-> draws the **high-fidelity mobile app** screens with real Material 3 colour.
+> draws the **mobile app** screens at low, medium and high fidelity, with real
+> Material 3 colour at high.
 
 ---
 

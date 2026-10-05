@@ -90,6 +90,28 @@ class Node {
     if (this.layoutMode && this.layoutMode !== 'NONE') this._reflow();
   }
 
+  insertChild(index, child) {
+    if (!child) throw new Error(`${this.name}: insertChild(null)`);
+    if (typeof index !== 'number' || index < 0 || index > this.children.length) {
+      throw new Error(`${this.name}: insertChild index ${index} out of range 0..${this.children.length}`);
+    }
+    if (child.parent) child.parent.children = child.parent.children.filter((c) => c !== child);
+    child.parent = this;
+    this.children.splice(index, 0, child);
+    if (this.layoutMode && this.layoutMode !== 'NONE') this._reflow();
+  }
+
+  remove() {
+    if (this.removed) throw new Error(`${this.name}: removed twice`);
+    const parent = this.parent;
+    if (parent) {
+      parent.children = parent.children.filter((c) => c !== this);
+      if (parent.layoutMode && parent.layoutMode !== 'NONE') parent._reflow();
+    }
+    this.parent = null;
+    this.removed = true;
+  }
+
   resize(w, h) {
     if (typeof w !== 'number' || typeof h !== 'number' || Number.isNaN(w) || Number.isNaN(h)) {
       throw new Error(`${this.name}: resize(${w}, ${h}) is not numeric`);
@@ -292,7 +314,22 @@ function makeFigma() {
       const f = new FrameNode();
       f.type = 'FRAME';
       if (m) { f.width = parseFloat(m[1]); f.height = parseFloat(m[2]); }
+      f._svg = svg;
       page.appendChild(f);
+      // Real Figma imports the paths as VECTOR children carrying the SVG's
+      // stroke and fill colours. Mirror that so colour passes can be checked.
+      const stroke = svg.match(/stroke="(#[0-9a-fA-F]{6})"/);
+      const fill = svg.match(/fill="(#[0-9a-fA-F]{6})"/);
+      if (stroke || fill) {
+        const v = new Node('VECTOR');
+        v.name = 'Vector';
+        const paint = (hex) => ({ type: 'SOLID', color: {
+          r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 } });
+        if (stroke) v.strokes = [paint(stroke[1])];
+        if (fill) v.fills = [paint(fill[1])];
+        v.width = f.width; v.height = f.height;
+        f.appendChild(v);
+      }
       return f;
     },
     loadFontAsync(font) {
