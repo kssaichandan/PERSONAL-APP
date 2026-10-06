@@ -156,8 +156,9 @@ desktop → Plugins → Development → Import plugin from manifest).
 and high fidelity.** Redraws all 34 mobile screens, including empty states,
 bottom sheets and dialogs, as native editable frames. Each screen can be drawn
 as a greyscale wireframe (low), a greyscale mock-up with real text and icons
-(medium) and the full-colour design in light and dark (high), stacked in one
-column so the progression reads top to bottom. It regenerates the
+(medium) and the full-colour design in light and dark (high). A step-by-step
+panel asks which screens, which levels, and whether to place each screen's
+levels side by side or stacked. It regenerates the
 Material 3 palette from any seed colour using the same CAM16/HCT pipeline
 Flutter uses, so the mockups match what the app actually renders.
 

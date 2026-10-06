@@ -254,11 +254,13 @@ function TextField(o) {
 // afterwards, so each feature gets its own labelled band.
 var BUILT = [];
 var CURRENT_GROUP = 'Screens';
+var CURRENT_SCREEN = null;
 
 function setGroup(name) { CURRENT_GROUP = name; }
+function setScreen(id) { CURRENT_SCREEN = id; }
 
 function placeFrame(frame) {
-  BUILT.push({ frame: frame, group: CURRENT_GROUP });
+  BUILT.push({ frame: frame, group: CURRENT_GROUP, screen: CURRENT_SCREEN });
 }
 
 // Body content sits between the app bar and the nav bar; `scroll` lets a screen

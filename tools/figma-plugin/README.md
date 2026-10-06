@@ -33,20 +33,23 @@ Figma desktop app only — plugin development is not available in the browser.
 
 ## Use it
 
-The panel has four controls:
+The panel walks you through four short steps. You can go **Back** at any point,
+and click any finished step at the top to jump to it.
 
-| Control | What it does |
-| --- | --- |
-| **Fidelity** | Low, Medium and High; tick any combination. All three are ticked by default. See below. |
-| **Seed colour** | The same seed the app feeds to `ColorScheme.fromSeed`. Every colour on every board is regenerated from it. Ten presets are the app's own picker swatches; the hex field takes anything. |
-| **Theme (high fidelity)** | Light, Dark, or Both for the High boards. *Both* draws High twice. Low and Medium are always drawn light: a greyscale dark-mode wireframe adds nothing. |
-| **Screens** | Which feature groups to draw. Handy when you only want to iterate on one area. |
+| Step | It asks | Options |
+| --- | --- | --- |
+| **1 · Screens** | Which screens should I create? | Tick whole features, or press **Choose** on a feature to pick single screens. Shortcuts: **All 34**, **Main 6** (one screen per bottom-nav tab), **None**. |
+| **2 · Fidelity** | Which fidelity should I create? | **Low**, **Medium**, **High**, in any combination. Shortcuts: **All three**, **Low only**, **Medium only**, **High only**. |
+| **3 · Layout** | How should I lay them out? | With more than one level: **Side by side** (each screen's levels next to each other on one panel) or **Stacked** (one row per level, so each screen's levels form a column). With High: the seed colour and Light / Dark / Both theme. Skipped entirely when there is nothing to ask, e.g. *Low only*. |
+| **4 · Create** | A summary of your choices and the exact number of boards | **Create N boards** draws them. |
 
-Press **Generate screens**. Boards are laid out in labelled bands, one band per
-feature. With more than one fidelity ticked, each band has one labelled row per
-level (Low, then Medium, then High), so a screen's versions line up vertically.
-The viewport zooms to fit. Run it again — with a different seed or
-theme — and it draws a fresh set alongside, so you can compare.
+The seed colour is the same one the app feeds to `ColorScheme.fromSeed`; the ten
+presets are the app's own picker swatches. Low and Medium are always drawn
+light: a greyscale dark-mode wireframe adds nothing.
+
+Boards are laid out in labelled bands, one band per feature, and the viewport
+zooms to the new boards. Run it again with different choices and the new set is
+placed to the right of what is already on the page, never on top of it.
 
 Each run takes a second or two and produces roughly 2,900 nodes per theme.
 
@@ -137,7 +140,8 @@ cd tools/figma-plugin
 node build.js        # rebuild code.js from src/*.js
 npm test             # build, then run every builder against a stubbed Figma API
 npm run audit        # build, then report content overflowing its frame
-node test/fidelity.js  # Low / Medium checks (also part of npm test)
+node test/fidelity.js   # Low / Medium checks (also part of npm test)
+node test/selection.js  # screen picking and layouts (also part of npm test)
 ```
 
 `test/figma-stub.js` is a small stand-in for the Figma scene API that validates
@@ -151,6 +155,12 @@ inside a board has the same size and position at all three levels; Medium
 keeps every word and icon; Low uses only the grey ramp, has no effects, greeks
 exactly the body copy, and its grey lines fit their boxes for wrapped text of
 every size; and High inside a mixed run is identical to a High-only run.
+
+`test/selection.js` checks the screen picker and layouts: the panel receives
+all 34 screens; each one draws exactly its own board; unknown or empty
+selections are refused; side by side puts each screen's levels on one row, in
+order, inset inside their panel, with nothing overlapping; and repeated runs on
+one page land clear of each other.
 
 `test/audit.js` walks the result and reports anything whose content exceeds its
 frame, in the spirit of the app's own `test/layout_regression_test.dart`. One
