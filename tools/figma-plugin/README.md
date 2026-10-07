@@ -5,9 +5,8 @@ frames: Onboarding, Notes, Habits, Calendar, Calculator, Life Journey and
 Settings — 36 boards in total, including the empty states, bottom sheets and
 dialogs, in light and dark.
 
-Every board can be drawn at **low, medium and high fidelity**, laid out so each
-screen's three versions stack in one column: the same layout, progressively
-more finished.
+Every board can be drawn at **low, medium and high fidelity**, either side by
+side or stacked in rows: the same layout, progressively more finished.
 
 Nothing is an image. Every board is real frames, Auto Layout, vectors and text
 you can select, restyle and pull into a component library.
@@ -109,8 +108,8 @@ gap and every text box sits at the same position in all three.
   bold text of 48+, becomes grey lines with the same footprint. Shorter text
   and anything larger than 16 pt stays, because a wireframe whose navigation
   cannot be read cannot be reviewed.
-- **High is untouched.** Ticking only High runs exactly the code path the
-  plugin had before fidelity levels existed, and produces identical output.
+- **High is the source.** High boards are drawn exactly as before; Low and
+  Medium are derived from them, never the other way round.
 
 ---
 
