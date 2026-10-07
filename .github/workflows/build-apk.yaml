@@ -10,6 +10,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # GitHub's ubuntu runners ship ~14 GB free, and a Flutter Android build
+      # (Gradle, the Android SDK components it pulls, the Flutter cache) now
+      # runs close to that: builds were failing with "No space left on device"
+      # on code that built cleanly a day earlier. Delete preinstalled
+      # toolchains this project never uses. The Android SDK, Java and Node the
+      # build needs are left alone.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift \
+            /usr/local/share/boost /usr/local/share/powershell /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
