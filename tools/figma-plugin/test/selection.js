@@ -155,6 +155,24 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
     console.log('  repeat runs: each new run is placed clear of the previous ones');
   }
 
+  // --- a run that fails part-way cleans up after itself -----------------------
+  {
+    const r = load();
+    await r.sandbox.generate({ seed: '#2196F3', screens: ['notes-list'] });
+    const keep = r.figma.currentPage.children.length;
+    const victim = r.sandbox.SCREENS.find((s) => s.id === 'calendar-month');
+    const original = victim.build;
+    victim.build = function () { original.apply(this, arguments); throw new Error('simulated failure'); };
+    r.figma.ui.onmessage({ type: 'generate', seed: '#2196F3', screens: ['habits-today', 'calendar-month'], fidelities: ['low', 'high'], layout: 'side' });
+    await new Promise((res) => setTimeout(res, 50));
+    victim.build = original;
+    const err = r.sent.find((m) => m.type === 'error');
+    check(!!err && /simulated failure/.test(err.message), 'a failed run was not reported to the panel');
+    check(r.figma.currentPage.children.length === keep,
+      `a failed run left ${r.figma.currentPage.children.length - keep} node(s) on the page`);
+    console.log('  failure: a run that throws part-way leaves the page as it found it');
+  }
+
   console.log(`\n  ${checks} checks, ${failures} failed`);
   if (failures) { console.log('  FAILED'); process.exitCode = 1; } else console.log('  All selection checks passed');
 })().catch((e) => { console.error(e.stack); process.exitCode = 1; });

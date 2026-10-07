@@ -5,7 +5,8 @@ fully editable. It's the counterpart to plugins that produce polished high-fidel
 screens. This one produces the rough structure you sketch *before* any colour or
 styling decisions.
 
-> Siblings: [`../figma-plugin/`](../figma-plugin/README.md) draws all 34 of the
+> Siblings: [`../figma-plugin/`](../figma-plugin/README.md) (shown in Figma as
+> **Personal App — Screens (Low · Medium · High)**) draws all 34 of the
 > app's mobile screens at **low, medium and high** fidelity, laid out as one
 > progression; use it when you need the three levels to match. This plugin is
 > the quick sketching tool: any frame size, greeking on demand, and 16 generic

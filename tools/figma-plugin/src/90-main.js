@@ -374,10 +374,20 @@ figma.ui.onmessage = function (msg) {
   }
   if (msg.type !== 'generate') return;
 
+  // If a run fails part-way, remove everything it added, so a failure never
+  // leaves half-built boards on the canvas.
+  var before = {};
+  figma.currentPage.children.forEach(function (n) { before[n.id] = true; });
+
   generate(msg).then(function (count) {
     figma.ui.postMessage({ type: 'done', count: count });
     figma.notify('Drew ' + count + ' screens from Personal App.');
   }).catch(function (error) {
+    figma.currentPage.children.slice().forEach(function (n) {
+      if (!before[n.id]) {
+        try { n.remove(); } catch (e) { /* already gone */ }
+      }
+    });
     var message = (error && error.message) ? error.message : String(error);
     figma.ui.postMessage({ type: 'error', message: message });
     figma.notify('Could not generate: ' + message, { error: true });

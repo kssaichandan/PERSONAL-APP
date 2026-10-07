@@ -163,12 +163,18 @@ function clampRadiusForLow(node) {
     if (typeof r !== 'number' || r <= LOW_MAX_RADIUS) return r;
     return r >= pill ? r : LOW_MAX_RADIUS; // pills and circles keep their shape
   }
+  // Only write when the value changes: re-assigning an untouched radius on a
+  // vector or ellipse is needless work and some node types are strict about it.
   if (typeof node.cornerRadius === 'number') {
-    node.cornerRadius = clamp(node.cornerRadius);
+    var r = clamp(node.cornerRadius);
+    if (r !== node.cornerRadius) node.cornerRadius = r;
   } else if ('topLeftRadius' in node) {
     // Mixed corners (bottom sheets round only the top).
     ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'].forEach(function (k) {
-      if (typeof node[k] === 'number') node[k] = clamp(node[k]);
+      if (typeof node[k] === 'number') {
+        var c = clamp(node[k]);
+        if (c !== node[k]) node[k] = c;
+      }
     });
   }
 }

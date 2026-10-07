@@ -3633,12 +3633,18 @@ function clampRadiusForLow(node) {
     if (typeof r !== 'number' || r <= LOW_MAX_RADIUS) return r;
     return r >= pill ? r : LOW_MAX_RADIUS; // pills and circles keep their shape
   }
+  // Only write when the value changes: re-assigning an untouched radius on a
+  // vector or ellipse is needless work and some node types are strict about it.
   if (typeof node.cornerRadius === 'number') {
-    node.cornerRadius = clamp(node.cornerRadius);
+    var r = clamp(node.cornerRadius);
+    if (r !== node.cornerRadius) node.cornerRadius = r;
   } else if ('topLeftRadius' in node) {
     // Mixed corners (bottom sheets round only the top).
     ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'].forEach(function (k) {
-      if (typeof node[k] === 'number') node[k] = clamp(node[k]);
+      if (typeof node[k] === 'number') {
+        var c = clamp(node[k]);
+        if (c !== node[k]) node[k] = c;
+      }
     });
   }
 }
@@ -4118,10 +4124,20 @@ figma.ui.onmessage = function (msg) {
   }
   if (msg.type !== 'generate') return;
 
+  // If a run fails part-way, remove everything it added, so a failure never
+  // leaves half-built boards on the canvas.
+  var before = {};
+  figma.currentPage.children.forEach(function (n) { before[n.id] = true; });
+
   generate(msg).then(function (count) {
     figma.ui.postMessage({ type: 'done', count: count });
     figma.notify('Drew ' + count + ' screens from Personal App.');
   }).catch(function (error) {
+    figma.currentPage.children.slice().forEach(function (n) {
+      if (!before[n.id]) {
+        try { n.remove(); } catch (e) { /* already gone */ }
+      }
+    });
     var message = (error && error.message) ? error.message : String(error);
     figma.ui.postMessage({ type: 'error', message: message });
     figma.notify('Could not generate: ' + message, { error: true });

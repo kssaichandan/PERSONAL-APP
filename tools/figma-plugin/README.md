@@ -1,4 +1,4 @@
-# Personal App — Figma Screen Recreator
+# Personal App — Screens (Low · Medium · High)
 
 A Figma plugin that redraws **every screen of the app** as native, editable Figma
 frames: Onboarding, Notes, Habits, Calendar, Calculator, Life Journey and
@@ -14,6 +14,12 @@ you can select, restyle and pull into a component library.
 
 ---
 
+> **Two lo-fi-looking plugins live in this repo, so check you open the right one.**
+> This plugin, *Personal App — Screens (Low · Medium · High)*, is the one that
+> asks which screens and which fidelity, and draws Low, Medium and High side by
+> side. *Lo-Fi Wireframer* (`../mobile-lofi-figma-plugin/`) is a separate,
+> low-fidelity-only sketching tool.
+
 ## Install it
 
 Figma desktop app only — plugin development is not available in the browser.
@@ -25,8 +31,8 @@ Figma desktop app only — plugin development is not available in the browser.
 3. Menu → **Plugins → Development → Import plugin from manifest…**
 4. Choose **`tools/figma-plugin/manifest.json`** from the folder you just
    downloaded.
-5. The plugin now appears under **Plugins → Development → Personal App — Screen
-   Recreator**. Run it from there.
+5. The plugin now appears under **Plugins → Development → Personal App — Screens (Low · Medium ·
+   High)**. Run it from there.
 
 > Pick `manifest.json`, not `code.js`. If Figma says the manifest is invalid,
 > you have most likely selected a different file or an incomplete download.

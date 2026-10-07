@@ -100,6 +100,15 @@ function verifyMockIsStrict() {
   } catch (e) { threw = true; }
   if (!threw) fail(scope, 'createNodeFromSvg with non-svg should throw'); else ok();
 
+  // Figma rejects enum values outside its list ("Invalid enum value"). The
+  // original crash users hit was counterAxisAlignItems = 'STRETCH'.
+  [['counterAxisAlignItems', 'STRETCH'], ['primaryAxisAlignItems', 'STRETCH'], ['layoutMode', 'ROW'],
+   ['strokeAlign', 'MIDDLE'], ['primaryAxisSizingMode', 'HUG']].forEach(function (pair) {
+    var threwEnum = false;
+    try { figma.createFrame()[pair[0]] = pair[1]; } catch (e) { threwEnum = /Invalid enum value/.test(e.message); }
+    if (!threwEnum) fail(scope, pair[0] + " = '" + pair[1] + "' should be rejected like Figma does"); else ok();
+  });
+
   // And the layout solver must actually detect an overflow.
   var over = figma.createFrame();
   over.resize(100, 50);
@@ -315,6 +324,26 @@ function main() {
       var errs = figma._toUI.filter(function (m) { return m.type === 'error'; });
       if (!errs.length) fail('wiring', 'empty selection should report an error'); else ok();
 
+      // A run that fails part-way must leave the page exactly as it found it.
+      figma.currentPage.children.length = 0;
+      api.generate(['appNotes'], { w: 393, h: 852 }, {});
+      var keep = figma.currentPage.children.length;
+      var original = api.TEMPLATES.appCalendar.build;
+      api.TEMPLATES.appCalendar.build = function (d) {
+        original(d);                       // half a run's worth of nodes...
+        throw new Error('simulated failure');
+      };
+      figma._toUI.length = 0;
+      return Promise.resolve(figma.ui.onmessage({ type: 'generate', ids: ['appHabits', 'appCalendar'], device: { w: 393, h: 852 }, options: {} }))
+        .then(function () {
+          api.TEMPLATES.appCalendar.build = original;
+          var errs = figma._toUI.filter(function (m) { return m.type === 'error'; });
+          if (!errs.length || !/simulated failure/.test(errs[0].message)) fail('rollback', 'the failure was not reported to the panel'); else ok();
+          if (figma.currentPage.children.length !== keep) {
+            fail('rollback', 'a failed run left ' + (figma.currentPage.children.length - keep) + ' node(s) on the page');
+          } else ok();
+        });
+    }).then(function () {
       if (WANT_SVG) writePreviews(api, figma);
       report(totals);
     });

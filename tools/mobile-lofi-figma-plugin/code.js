@@ -591,7 +591,7 @@ function chip(label, o) {
 function segmented(labels, selected) {
   var b = box({
     name: 'Segmented control', w: 200, h: 44, dir: 'h', pad: 3, gap: 3,
-    cross: 'STRETCH', r: R.chip, fill: INK.page, stroke: INK.line
+    cross: 'CENTER', r: R.chip, fill: INK.page, stroke: INK.line
   });
   for (var i = 0; i < labels.length; i++) {
     var on = i === selected;
@@ -2004,6 +2004,14 @@ function generate(ids, device, options) {
 
 /* ----------------------------------------------------- 10. plugin wiring */
 
+function removeAddedSince(before) {
+  figma.currentPage.children.slice().forEach(function (n) {
+    if (!before[n.id]) {
+      try { n.remove(); } catch (e) { /* already gone */ }
+    }
+  });
+}
+
 function templateIndex() {
   var out = [];
   for (var id in TEMPLATES) {
@@ -2032,6 +2040,11 @@ if (typeof figma !== 'undefined' && figma.showUI) {
   figma.showUI(__html__, { width: 360, height: 640, themeColors: true });
 
   figma.ui.onmessage = async function (msg) {
+    // Anything on the page before this run. If the run fails part-way, every
+    // node it added (including half-built frames) is removed again, so a
+    // failure never leaves debris on the canvas.
+    var before = {};
+    figma.currentPage.children.forEach(function (n) { before[n.id] = true; });
     try {
       if (!msg || !msg.type) return;
 
@@ -2080,6 +2093,7 @@ if (typeof figma !== 'undefined' && figma.showUI) {
         return;
       }
     } catch (err) {
+      removeAddedSince(before);
       var message = (err && err.message) ? err.message : String(err);
       figma.ui.postMessage({ type: 'error', message: message });
       figma.notify('Lo-Fi Wireframer: ' + message, { error: true });

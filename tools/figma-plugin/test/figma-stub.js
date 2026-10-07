@@ -6,6 +6,9 @@ const VALID_PRIMARY = ['MIN', 'MAX', 'CENTER', 'SPACE_BETWEEN'];
 const VALID_COUNTER = ['MIN', 'MAX', 'CENTER', 'BASELINE'];
 const VALID_AUTORESIZE = ['NONE', 'WIDTH_AND_HEIGHT', 'HEIGHT', 'TRUNCATE'];
 const VALID_ALIGN_H = ['LEFT', 'CENTER', 'RIGHT', 'JUSTIFIED'];
+const VALID_SIZING = ['FIXED', 'AUTO'];
+const VALID_STROKE_ALIGN = ['CENTER', 'INSIDE', 'OUTSIDE'];
+const VALID_WRAP = ['NO_WRAP', 'WRAP'];
 
 const LOADED_FONTS = new Set();
 const AVAILABLE = {
@@ -166,7 +169,10 @@ class Node {
     }
   }
 
-  set layoutWrap(v) { this._layoutWrap = v; }
+  set layoutWrap(v) {
+    if (!VALID_WRAP.includes(v)) throw new Error(`${this.name}: bad layoutWrap "${v}"`);
+    this._layoutWrap = v;
+  }
   get layoutWrap() { return this._layoutWrap; }
 
   set layoutPositioning(v) {
@@ -295,6 +301,22 @@ class FrameNode extends Node {
     this.cornerRadius = 0;
   }
 }
+
+// Remaining enum-typed properties, validated the way the real API does.
+function guardEnum(proto, name, valid) {
+  const slot = '_' + name;
+  Object.defineProperty(proto, name, {
+    configurable: true,
+    get() { return this[slot]; },
+    set(v) {
+      if (!valid.includes(v)) throw new Error(`${this.name}: bad ${name} "${v}"`);
+      this[slot] = v;
+    },
+  });
+}
+guardEnum(Node.prototype, 'strokeAlign', VALID_STROKE_ALIGN);
+guardEnum(Node.prototype, 'primaryAxisSizingMode', VALID_SIZING);
+guardEnum(Node.prototype, 'counterAxisSizingMode', VALID_SIZING);
 
 function makeFigma() {
   const page = new Node('PAGE');

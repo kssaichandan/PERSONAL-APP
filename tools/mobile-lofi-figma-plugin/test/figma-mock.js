@@ -143,8 +143,9 @@ Object.defineProperty(BaseNode.prototype, 'layoutSizingVertical', {
 
 Object.defineProperty(BaseNode.prototype, 'layoutPositioningChecked', { get: function () { return this.layoutPositioning; } });
 
+// Each top-level frame is its own layout root; the page is only a container.
 function rootOf(n) {
-  while (n.parent) n = n.parent;
+  while (n.parent && n.parent.type !== 'PAGE') n = n.parent;
   return n;
 }
 function dirty(n) {
@@ -301,10 +302,11 @@ function sizingOf(node, axis) {
 }
 
 FrameNode.prototype._solve = function () {
-  if (!this.parent && this._needsLayout) {
+  var isRoot = !this.parent || this.parent.type === 'PAGE';
+  if (isRoot && this._needsLayout) {
     this._needsLayout = false;
     layoutNode(this);
-  } else if (this.parent) {
+  } else if (!isRoot) {
     rootOf(this)._solve();
   }
 };
@@ -363,8 +365,7 @@ function layoutNode(node) {
   for (var n2 = 0; n2 < flow.length; n2++) {
     var ch = flow[n2];
     var cS = sizingOf(ch, counter);
-    var stretched = node.counterAxisAlignItems === 'STRETCH' && cS !== 'HUG';
-    if (cS === 'FILL' || stretched) {
+    if (cS === 'FILL') {
       setRaw(ch, counter, counterInner);
       layoutNode(ch); // re-flow at the new counter size
     }
@@ -503,6 +504,49 @@ function renderSVG(root) {
   return out.join('\n');
 }
 
+/* --------------------------------------------------------- enum checking */
+
+// The values the real plugin API accepts. Anything else throws, exactly as it
+// does in Figma ("Invalid enum value"), so a bad value fails here first.
+var ENUMS = {
+  layoutMode: ['NONE', 'HORIZONTAL', 'VERTICAL', 'GRID'],
+  primaryAxisAlignItems: ['MIN', 'MAX', 'CENTER', 'SPACE_BETWEEN'],
+  counterAxisAlignItems: ['MIN', 'MAX', 'CENTER', 'BASELINE'],
+  primaryAxisSizingMode: ['FIXED', 'AUTO'],
+  counterAxisSizingMode: ['FIXED', 'AUTO'],
+  layoutWrap: ['NO_WRAP', 'WRAP'],
+  strokeAlign: ['CENTER', 'INSIDE', 'OUTSIDE'],
+  layoutPositioning: ['AUTO', 'ABSOLUTE'],
+  layoutAlign: ['MIN', 'CENTER', 'MAX', 'STRETCH', 'INHERIT'],
+  textAutoResize: ['NONE', 'WIDTH_AND_HEIGHT', 'HEIGHT', 'TRUNCATE'],
+  textAlignHorizontal: ['LEFT', 'CENTER', 'RIGHT', 'JUSTIFIED'],
+  textAlignVertical: ['TOP', 'CENTER', 'BOTTOM'],
+  textTruncation: ['DISABLED', 'ENDING']
+};
+
+function guardEnums(proto, names) {
+  names.forEach(function (name) {
+    var slot = '_enum_' + name;
+    Object.defineProperty(proto, name, {
+      configurable: true,
+      get: function () { return this[slot]; },
+      set: function (v) {
+        if (ENUMS[name].indexOf(v) === -1) {
+          throw new Error('in set_' + name + ': Property "' + name + '" failed validation: Invalid enum value. ' +
+            'Expected ' + ENUMS[name].map(function (e) { return "'" + e + "'"; }).join(' | ') + ", received '" + v + "' (on \"" + this.name + '")');
+        }
+        this[slot] = v;
+        if (typeof dirty === 'function' && this.parent !== undefined) dirty(this);
+      }
+    });
+  });
+}
+
+guardEnums(BaseNode.prototype, ['strokeAlign', 'layoutPositioning', 'layoutAlign']);
+guardEnums(FrameNode.prototype, ['layoutMode', 'primaryAxisAlignItems', 'counterAxisAlignItems',
+  'primaryAxisSizingMode', 'counterAxisSizingMode', 'layoutWrap']);
+guardEnums(TextNode.prototype, ['textAutoResize', 'textAlignHorizontal', 'textAlignVertical', 'textTruncation']);
+
 /* ------------------------------------------------------------- figma API */
 
 var LOADED = {};
@@ -516,19 +560,19 @@ function makeFigma() {
 
   var api = {
     createFrame: function () {
-      var f = new FrameNode('FRAME');
+      var f = new FrameNode('FRAME'); api.currentPage.appendChild(f);
       f.name = 'Frame';
       f.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 1 }];
       return f;
     },
-    createText: function () { return new TextNode(); },
+    createText: function () { var t = new TextNode(); api.currentPage.appendChild(t); return t; },
     createRectangle: function () {
-      var n = new BaseNode('RECTANGLE');
+      var n = new BaseNode('RECTANGLE'); api.currentPage.appendChild(n);
       n.resize(100, 100);
       return n;
     },
     createEllipse: function () {
-      var n = new BaseNode('ELLIPSE');
+      var n = new BaseNode('ELLIPSE'); api.currentPage.appendChild(n);
       n.resize(100, 100);
       return n;
     },
@@ -538,7 +582,7 @@ function makeFigma() {
       var h = /height="([\d.]+)"/.exec(svg);
       if (!w || !h) throw new Error('createNodeFromSvg: svg needs width and height attributes');
       var f = new FrameNode('FRAME');
-      f.name = 'svg';
+      f.name = 'svg'; api.currentPage.appendChild(f);
       f.fills = [];
       f._svg = svg;
       f.resize(parseFloat(w[1]), parseFloat(h[1]));
