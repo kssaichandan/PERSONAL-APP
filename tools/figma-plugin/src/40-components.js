@@ -263,8 +263,8 @@ function placeFrame(frame) {
   BUILT.push({ frame: frame, group: CURRENT_GROUP, screen: CURRENT_SCREEN });
 }
 
-// Body content sits between the app bar and the nav bar; `scroll` lets a screen
-// exceed the viewport (Settings does) rather than being clipped.
+// Body content sits between the app bar and the nav bar; `scroll` draws a long
+// screen inside a phone-sized viewport (see below) instead of a taller board.
 function Screen(o) {
   var parts = [];
   if (o.statusBar !== false) parts.push(StatusBar());
@@ -274,19 +274,41 @@ function Screen(o) {
                        - (o.appBar ? APPBAR_H : 0)
                        - (o.navIndex === undefined ? 0 : NAVBAR_H);
 
-  var body = Frame({
-    name: 'Body', w: DEVICE.w, h: o.scroll ? undefined : bodyH,
-    layout: 'V', gap: o.gap || 0,
-    padding: o.padding, px: o.px, py: o.py, pt: o.pt, pb: o.pb, pl: o.pl, pr: o.pr,
-    justify: o.justify, align: o.align,
-    fill: o.bodyFill || S.surface, clip: false,
-    children: o.children,
-  });
+  var body;
+  if (o.scroll) {
+    // A scrolling screen is still drawn at phone size: its content sits in a
+    // clipped viewport, shifted by `scrollPage` screenfuls, exactly as the
+    // phone shows it. Every board therefore has the same 412 x 915 frame.
+    var content = Frame({
+      name: 'Content', w: DEVICE.w,
+      layout: 'V', gap: o.gap || 0,
+      padding: o.padding, px: o.px, py: o.py, pt: o.pt, pb: o.pb, pl: o.pl, pr: o.pr,
+      justify: o.justify, align: o.align,
+      fill: o.bodyFill || S.surface, clip: false,
+      children: o.children,
+    });
+    body = Frame({ name: 'Body', w: DEVICE.w, h: bodyH, fill: o.bodyFill || S.surface, clip: true });
+    body.appendChild(content);
+    var maxOffset = Math.max(0, content.height - bodyH);
+    // Consecutive pages overlap by 48dp so the eye can follow the scroll.
+    var offset = Math.min((o.scrollPage || 0) * (bodyH - 48), maxOffset);
+    content.x = 0;
+    content.y = -offset;
+  } else {
+    body = Frame({
+      name: 'Body', w: DEVICE.w, h: bodyH,
+      layout: 'V', gap: o.gap || 0,
+      padding: o.padding, px: o.px, py: o.py, pt: o.pt, pb: o.pb, pl: o.pl, pr: o.pr,
+      justify: o.justify, align: o.align,
+      fill: o.bodyFill || S.surface, clip: false,
+      children: o.children,
+    });
+  }
   parts.push(body);
   if (o.navIndex !== undefined) parts.push(NavBar(o.navIndex));
 
   var screen = Frame({
-    name: o.name, w: DEVICE.w, h: o.scroll ? undefined : DEVICE.h,
+    name: o.name, w: DEVICE.w, h: DEVICE.h,
     layout: 'V', fill: S.surface, clip: true, children: parts,
   });
 

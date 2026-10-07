@@ -671,8 +671,23 @@ function Text(chars, o) {
   t.fills = [solid(o.color || '#000000', o.opacity)];
   if (o.align) t.textAlignHorizontal = o.align;
   if (o.w !== undefined) {
-    t.textAutoResize = o.maxLines === 1 ? 'NONE' : 'HEIGHT';
-    t.resize(o.w, o.h !== undefined ? o.h : t.height);
+    // The resize mode is set *after* the width, so the final state never
+    // depends on how resize() treats the mode it found:
+    //  - a fixed height (or a single line) is a fixed box that truncates with
+    //    an ellipsis, like the app's maxLines + TextOverflow.ellipsis. Figma
+    //    never grows a fixed box, so untruncated extra lines would spill over
+    //    whatever sits below it (the overlap seen on Notes / Grid);
+    //  - otherwise the box keeps its width and grows to fit the wrapped text.
+    var lineH = line || size * 1.35;
+    var fixed = o.h !== undefined || o.maxLines === 1;
+    var limit = o.maxLines || (o.h !== undefined ? Math.max(1, Math.floor(o.h / lineH + 0.001)) : 0);
+    t.resize(o.w, t.height);
+    t.textAutoResize = fixed ? 'NONE' : 'HEIGHT';
+    if (fixed) t.resize(o.w, o.h !== undefined ? o.h : lineH * limit);
+    if (limit) {
+      t.textTruncation = 'ENDING';
+      t.maxLines = limit;
+    }
   } else {
     t.textAutoResize = 'WIDTH_AND_HEIGHT';
   }
@@ -1118,8 +1133,8 @@ function placeFrame(frame) {
   BUILT.push({ frame: frame, group: CURRENT_GROUP, screen: CURRENT_SCREEN });
 }
 
-// Body content sits between the app bar and the nav bar; `scroll` lets a screen
-// exceed the viewport (Settings does) rather than being clipped.
+// Body content sits between the app bar and the nav bar; `scroll` draws a long
+// screen inside a phone-sized viewport (see below) instead of a taller board.
 function Screen(o) {
   var parts = [];
   if (o.statusBar !== false) parts.push(StatusBar());
@@ -1129,19 +1144,41 @@ function Screen(o) {
                        - (o.appBar ? APPBAR_H : 0)
                        - (o.navIndex === undefined ? 0 : NAVBAR_H);
 
-  var body = Frame({
-    name: 'Body', w: DEVICE.w, h: o.scroll ? undefined : bodyH,
-    layout: 'V', gap: o.gap || 0,
-    padding: o.padding, px: o.px, py: o.py, pt: o.pt, pb: o.pb, pl: o.pl, pr: o.pr,
-    justify: o.justify, align: o.align,
-    fill: o.bodyFill || S.surface, clip: false,
-    children: o.children,
-  });
+  var body;
+  if (o.scroll) {
+    // A scrolling screen is still drawn at phone size: its content sits in a
+    // clipped viewport, shifted by `scrollPage` screenfuls, exactly as the
+    // phone shows it. Every board therefore has the same 412 x 915 frame.
+    var content = Frame({
+      name: 'Content', w: DEVICE.w,
+      layout: 'V', gap: o.gap || 0,
+      padding: o.padding, px: o.px, py: o.py, pt: o.pt, pb: o.pb, pl: o.pl, pr: o.pr,
+      justify: o.justify, align: o.align,
+      fill: o.bodyFill || S.surface, clip: false,
+      children: o.children,
+    });
+    body = Frame({ name: 'Body', w: DEVICE.w, h: bodyH, fill: o.bodyFill || S.surface, clip: true });
+    body.appendChild(content);
+    var maxOffset = Math.max(0, content.height - bodyH);
+    // Consecutive pages overlap by 48dp so the eye can follow the scroll.
+    var offset = Math.min((o.scrollPage || 0) * (bodyH - 48), maxOffset);
+    content.x = 0;
+    content.y = -offset;
+  } else {
+    body = Frame({
+      name: 'Body', w: DEVICE.w, h: bodyH,
+      layout: 'V', gap: o.gap || 0,
+      padding: o.padding, px: o.px, py: o.py, pt: o.pt, pb: o.pb, pl: o.pl, pr: o.pr,
+      justify: o.justify, align: o.align,
+      fill: o.bodyFill || S.surface, clip: false,
+      children: o.children,
+    });
+  }
   parts.push(body);
   if (o.navIndex !== undefined) parts.push(NavBar(o.navIndex));
 
   var screen = Frame({
-    name: o.name, w: DEVICE.w, h: o.scroll ? undefined : DEVICE.h,
+    name: o.name, w: DEVICE.w, h: DEVICE.h,
     layout: 'V', fill: S.surface, clip: true, children: parts,
   });
 
@@ -3263,9 +3300,12 @@ function AboutSection() {
   ]);
 }
 
-function buildSettings(schemes) {
+// Settings is three screenfuls long, so it is drawn as three phone-sized
+// boards scrolled to the top, middle and bottom rather than one tall board.
+function buildSettings(schemes, page) {
+  page = page || 0;
   return Screen({
-    name: 'Settings / All sections', navIndex: 5, scroll: true,
+    name: 'Settings / All sections (' + (page + 1) + ' of 3)', navIndex: 5, scroll: true, scrollPage: page,
     appBar: AppBar('Settings'),
     px: 16, pt: 12, pb: 36, gap: 16,
     children: [
@@ -3788,7 +3828,9 @@ registerScreen('calculator-history', 'Calculator', 'History sheet', buildCalcHis
 registerScreen('life-setup', 'Life', 'Setup', buildLifeEmpty);
 registerScreen('life-journey', 'Life', 'Journey', buildLifeMain);
 registerScreen('life-expectancy', 'Life', 'Expectancy dialog', buildLifeExpectancyDialog);
-registerScreen('settings-all', 'Settings', 'All sections', function (schemes) { buildSettings(schemes); });
+registerScreen('settings-all', 'Settings', 'All sections (1 of 3)', function (schemes) { buildSettings(schemes, 0); });
+registerScreen('settings-all-2', 'Settings', 'All sections (2 of 3)', function (schemes) { buildSettings(schemes, 1); });
+registerScreen('settings-all-3', 'Settings', 'All sections (3 of 3)', function (schemes) { buildSettings(schemes, 2); });
 registerScreen('settings-clear', 'Settings', 'Clear data dialog', buildClearDataDialog);
 registerScreen('settings-confirm', 'Settings', 'Final confirmation', buildFinalConfirmDialog);
 registerScreen('settings-about', 'Settings', 'About dialog', buildAboutDialog);
@@ -3823,70 +3865,27 @@ function resolveSelection(msg) {
 
 var GROUP_ORDER = ['Onboarding', 'Notes', 'Habits', 'Calendar', 'Calculator', 'Life', 'Settings'];
 
-var BAND_GAP = 160;
-var RUN_GAP = 400;   // between a new run and whatever is already on the page
-var FRAME_GAP = 64;
-var LABEL_GAP = 56;
+// --- canvas layout --------------------------------------------------------------
+// Figma draws every top-level frame's name just above its top edge, at a fixed
+// on-screen size, so the band directly above a board grows taller the further
+// you zoom out. Nothing of ours may sit there: labels live in a left gutter
+// (stacked) or below the boards (side by side), and boards are spaced so the
+// name band stays clear down to 10% zoom.
+var NAME_BAND = 160;          // Figma's frame-name band at 10% zoom, in canvas px
+var FRAME_GAP = 64;           // between boards in a row
+var ROW_GAP = NAME_BAND + 40; // between rows: keeps the next row's names clear
+var BAND_GAP = 360;           // between features
+var GUTTER = 900;             // left margin that holds the labels
+var HEAD_GAP = 120;           // heading to first band
 
-function layoutBands(startY, heading, schemes) {
-  // Group the frames built in this pass, then lay each group out as one row.
-  var byGroup = {};
-  BUILT.forEach(function (entry) {
-    if (!byGroup[entry.group]) byGroup[entry.group] = [];
-    byGroup[entry.group].push(entry.frame);
-  });
-
-  var y = startY;
-  var maxRight = 0;
-
-  var title = Text(heading, { size: 48, weight: 800, tracking: -1, color: schemes.ink });
-  title.name = 'Heading / ' + heading;
-  title.x = 0;
-  title.y = y;
-  y += 96;
-
-  GROUP_ORDER.forEach(function (group) {
-    var frames = byGroup[group];
-    if (!frames || !frames.length) return;
-
-    var label = Text(group, { size: 28, weight: 700, tracking: -0.5, color: schemes.ink });
-    label.name = 'Label / ' + group;
-    label.x = 0;
-    label.y = y;
-
-    var rowY = y + LABEL_GAP;
-    var x = 0;
-    var tallest = 0;
-    frames.forEach(function (frame) {
-      frame.x = x;
-      frame.y = rowY;
-      x += frame.width + FRAME_GAP;
-      if (frame.height > tallest) tallest = frame.height;
-    });
-    if (x - FRAME_GAP > maxRight) maxRight = x - FRAME_GAP;
-    y = rowY + tallest + BAND_GAP;
-  });
-
-  return { bottom: y, right: maxRight };
-}
-
-function buildPass(seed, isDark, selected, heading, startY, schemes) {
-  BUILT = [];
-  IS_DARK = isDark;
-  S = buildScheme(seed, isDark);
-
-  buildScreens(selected, schemes);
-
-  return layoutBands(startY, heading, schemes);
-}
-
-// --- Low / Medium / High ----------------------------------------------------
-// When Low or Medium is requested the boards are interleaved per feature: one
-// labelled row per fidelity, so each screen's Low, Medium and High versions sit
-// in the same column and read top to bottom as one progression.
-
-var ROW_GAP = 72;
-var ROW_LABEL_GAP = 40;
+// Label sizes, in canvas px. Boards are usually viewed at 15-30% zoom, so
+// these read at roughly 10-30 on-screen px, like Figma's own frame names.
+var HEADING_SIZE = 120;
+var GROUP_SIZE = 88;
+var ROW_SIZE = 52;
+var CAPTION_SIZE = 52;
+var LEVEL_SIZE = 44;
+var RUN_GAP = 400;            // between a new run and whatever is already on the page
 
 function buildFidelityRow(label, short, level, seed, isDark, selected, schemes) {
   BUILT = [];
@@ -3896,18 +3895,25 @@ function buildFidelityRow(label, short, level, seed, isDark, selected, schemes) 
   var entries = BUILT.slice();
   entries.forEach(function (entry) {
     applyFidelity(entry.frame, level);
-    entry.frame.name = entry.frame.name + ' \u00b7 ' + FIDELITY_SUFFIX[level] + (level === 'high' ? (isDark ? ' (dark)' : '') : '');
+    entry.frame.name = entry.frame.name + ' · ' + short;
   });
   return { label: label, short: short, entries: entries };
 }
 
-function layoutFidelityRows(rows, heading, ink) {
-  var y = 0;
-  var title = Text(heading, { size: 48, weight: 800, tracking: -1, color: ink });
-  title.name = 'Heading / ' + heading;
-  title.x = 0;
-  title.y = y;
-  y += 96;
+function canvasLabel(text, x, y, size, weight, ink, name) {
+  var t = Text(text, { size: size, weight: weight, tracking: size >= 28 ? -0.5 : 0, color: ink });
+  t.name = 'Label / ' + (name || text);
+  t.x = x;
+  t.y = y;
+  return t;
+}
+
+// Stacked: one row per level inside each feature band. The level of a row is
+// written in the left gutter, level with the row, so a screen's versions form
+// a column and nothing is printed above a board.
+function layoutStacked(rows, heading, ink) {
+  canvasLabel(heading, -GUTTER, 0, HEADING_SIZE, 800, ink, 'Heading / ' + heading);
+  var y = HEADING_SIZE * 1.3 + HEAD_GAP + NAME_BAND;
 
   GROUP_ORDER.forEach(function (group) {
     var present = rows.filter(function (row) {
@@ -3915,19 +3921,9 @@ function layoutFidelityRows(rows, heading, ink) {
     });
     if (!present.length) return;
 
-    var label = Text(group, { size: 28, weight: 700, tracking: -0.5, color: ink });
-    label.name = 'Label / ' + group;
-    label.x = 0;
-    label.y = y;
-    y += LABEL_GAP;
-
-    present.forEach(function (row) {
-      var rowLabel = Text(row.label, { size: 18, weight: 600, color: ink });
-      rowLabel.name = 'Label / ' + group + ' / ' + row.label;
-      rowLabel.x = 0;
-      rowLabel.y = y;
-      y += ROW_LABEL_GAP;
-
+    canvasLabel(group, -GUTTER, y, GROUP_SIZE, 800, ink, group);
+    present.forEach(function (row, i) {
+      canvasLabel(row.label, -GUTTER, y + (i === 0 ? GROUP_SIZE * 1.4 : 0), ROW_SIZE, 600, ink, group + ' / ' + row.label);
       var x = 0;
       var tallest = 0;
       row.entries.forEach(function (entry) {
@@ -3941,24 +3937,21 @@ function layoutFidelityRows(rows, heading, ink) {
     });
     y += BAND_GAP - ROW_GAP;
   });
-  return y;
 }
 
-// Side by side: each screen's levels sit next to each other on a shared panel,
-// captioned, so one screen's progression reads left to right.
-var SET_PAD = 28;
-var SET_GAP = 96;
-var LEVEL_GAP = 32;
-var SET_TITLE_H = 40;
-var LEVEL_CAPTION_H = 30;
+// Side by side: each screen's levels sit next to each other on a shared panel.
+// The screen's name heads the panel, a full name band above the boards, and
+// each level's name is written underneath its board.
+var SET_PAD = 40;
+var SET_GAP = 120;
+var LEVEL_GAP = 48;
+var SET_TITLE_H = 72;
+var LEVEL_CAPTION_GAP = 24;
+var LEVEL_CAPTION_H = 60;
 
 function layoutSideBySide(rows, heading, ink) {
-  var y = 0;
-  var title = Text(heading, { size: 48, weight: 800, tracking: -1, color: ink });
-  title.name = 'Heading / ' + heading;
-  title.x = 0;
-  title.y = y;
-  y += 96;
+  canvasLabel(heading, 0, 0, HEADING_SIZE, 800, ink, 'Heading / ' + heading);
+  var y = HEADING_SIZE * 1.3 + HEAD_GAP;
 
   GROUP_ORDER.forEach(function (group) {
     var screens = SCREENS.filter(function (screen) {
@@ -3968,24 +3961,19 @@ function layoutSideBySide(rows, heading, ink) {
     });
     if (!screens.length) return;
 
-    var label = Text(group, { size: 28, weight: 700, tracking: -0.5, color: ink });
-    label.name = 'Label / ' + group;
-    label.x = 0;
-    label.y = y;
-    y += LABEL_GAP;
+    canvasLabel(group, 0, y, GROUP_SIZE, 800, ink, group);
+    y += GROUP_SIZE * 1.5;
 
     var x = 0;
     var tallestSet = 0;
     screens.forEach(function (screen) {
       var setX = x;
       var innerX = setX + SET_PAD;
-      var boardsY = y + SET_PAD + SET_TITLE_H + LEVEL_CAPTION_H;
+      var boardsY = y + SET_PAD + SET_TITLE_H + NAME_BAND;
       var tallest = 0;
+      var placed = [];
 
-      var caption = Text(group + ' / ' + screen.label, { size: 20, weight: 700, color: ink });
-      caption.name = 'Label / ' + group + ' / ' + screen.label;
-      caption.x = innerX;
-      caption.y = y + SET_PAD;
+      canvasLabel(group + ' / ' + screen.label, innerX, y + SET_PAD, CAPTION_SIZE, 700, ink, group + ' / ' + screen.label);
 
       rows.forEach(function (row) {
         var entry = null;
@@ -3993,18 +3981,19 @@ function layoutSideBySide(rows, heading, ink) {
           if (row.entries[i].screen === screen.id) { entry = row.entries[i]; break; }
         }
         if (!entry) return;
-        var levelLabel = Text(row.short, { size: 15, weight: 600, color: ink });
-        levelLabel.name = 'Label / ' + group + ' / ' + screen.label + ' / ' + row.short;
-        levelLabel.x = innerX;
-        levelLabel.y = boardsY - LEVEL_CAPTION_H;
         entry.frame.x = innerX;
         entry.frame.y = boardsY;
+        placed.push({ x: innerX, row: row });
         innerX += entry.frame.width + LEVEL_GAP;
         if (entry.frame.height > tallest) tallest = entry.frame.height;
       });
+      placed.forEach(function (p) {
+        canvasLabel(p.row.short, p.x, boardsY + tallest + LEVEL_CAPTION_GAP, LEVEL_SIZE, 700, ink,
+          group + ' / ' + screen.label + ' / ' + p.row.short);
+      });
 
       var setW = innerX - LEVEL_GAP + SET_PAD - setX;
-      var setH = SET_PAD + SET_TITLE_H + LEVEL_CAPTION_H + tallest + SET_PAD;
+      var setH = SET_PAD + SET_TITLE_H + NAME_BAND + tallest + LEVEL_CAPTION_GAP + LEVEL_CAPTION_H + SET_PAD;
       // A soft panel behind each set, kept underneath everything on the page.
       var panel = Rect({ name: 'Set / ' + group + ' / ' + screen.label, w: setW, h: setH, radius: 32, fill: ink, fillOpacity: 0.07 });
       figma.currentPage.insertChild(0, panel);
@@ -4016,27 +4005,26 @@ function layoutSideBySide(rows, heading, ink) {
     });
     y += tallestSet + BAND_GAP;
   });
-  return y;
 }
 
 function generateFidelities(seed, selected, mode, levels, layout, schemes) {
   var rows = [];
   // Wireframes are drawn on the light scheme: a greyscale dark-mode wireframe
   // says nothing a light one does not. The theme choice applies to High.
+  var both = mode === 'both';
   if (levels.indexOf('low') !== -1) rows.push(buildFidelityRow('Low fidelity', 'Low', 'low', seed, false, selected, schemes));
   if (levels.indexOf('medium') !== -1) rows.push(buildFidelityRow('Medium fidelity', 'Medium', 'medium', seed, false, selected, schemes));
   if (levels.indexOf('high') !== -1) {
-    var both = mode === 'both';
     if (mode === 'light' || both) {
-      rows.push(buildFidelityRow(both ? 'High fidelity \u00b7 light' : 'High fidelity', both ? 'High \u00b7 light' : 'High', 'high', seed, false, selected, schemes));
+      rows.push(buildFidelityRow(both ? 'High fidelity · light' : 'High fidelity', both ? 'High · light' : 'High', 'high', seed, false, selected, schemes));
     }
     if (mode === 'dark' || both) {
-      rows.push(buildFidelityRow(both ? 'High fidelity \u00b7 dark' : 'High fidelity', both ? 'High \u00b7 dark' : 'High', 'high', seed, true, selected, schemes));
+      rows.push(buildFidelityRow(both ? 'High fidelity · dark' : 'High fidelity', both ? 'High · dark' : 'High', 'high', seed, true, selected, schemes));
     }
   }
-  var heading = levels.map(function (l) { return FIDELITY_SUFFIX[l]; }).join(' \u00b7 ') + ' fidelity';
+  var heading = levels.map(function (l) { return FIDELITY_SUFFIX[l]; }).join(' · ') + ' fidelity';
   if (layout === 'side' && rows.length > 1) layoutSideBySide(rows, heading, schemes.ink);
-  else layoutFidelityRows(rows, heading, schemes.ink);
+  else layoutStacked(rows, heading, schemes.ink);
   var total = 0;
   rows.forEach(function (row) { total += row.entries.length; });
   return total;
@@ -4053,10 +4041,9 @@ function generate(msg) {
     ? msg.fidelities.filter(function (l) { return FIDELITY_LEVELS.indexOf(l) !== -1; })
     : ['high'];
   if (!levels.length) levels = ['high'];
-  var highOnly = levels.length === 1 && levels[0] === 'high';
 
   // The Settings theme previews need both schemes regardless of which mode is
-  // being drawn, and the band headings need a colour that reads on the canvas.
+  // being drawn, and the labels need a colour that reads on the canvas.
   var schemes = {
     light: buildScheme(seed, false),
     dark: buildScheme(seed, true),
@@ -4077,26 +4064,14 @@ function generate(msg) {
       if (rightEdge === null || r > rightEdge) rightEdge = r;
     });
 
-    var total = 0;
-    if (!highOnly) {
-      total = generateFidelities(seed, selected, mode, levels, layout, schemes);
-    } else {
-      var y = 0;
-      if (mode === 'light' || mode === 'both') {
-        var lightPass = buildPass(seed, false, selected, 'Light theme', y, schemes);
-        y = lightPass.bottom + 120;
-        total += BUILT.length;
-      }
-      if (mode === 'dark' || mode === 'both') {
-        var darkPass = buildPass(seed, true, selected, 'Dark theme', y, schemes);
-        y = darkPass.bottom;
-        total += BUILT.length;
-      }
-    }
+    var total = generateFidelities(seed, selected, mode, levels, layout, schemes);
 
     var added = page.children.filter(function (n) { return !existing[n.id]; });
-    if (rightEdge !== null) {
-      var dx = rightEdge + RUN_GAP;
+    if (rightEdge !== null && added.length) {
+      // Shift by the run's own left edge too: stacked runs keep their labels
+      // in a gutter at negative x, which must also clear the earlier run.
+      var leftEdge = Math.min.apply(null, added.map(function (n) { return n.x; }));
+      var dx = rightEdge + RUN_GAP - leftEdge;
       added.forEach(function (n) { n.x += dx; });
     }
     var boards = added.filter(function (n) { return n.type === 'FRAME'; });

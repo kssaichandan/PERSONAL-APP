@@ -117,8 +117,10 @@ function sameGeometry(a, b, where, isRoot) {
   const by = { Low: [], Medium: [], High: [] };
   boards.forEach((b) => by[b.name.match(/ · (Low|Medium|High)/)[1]].push(b));
 
-  check(count === 102, `expected 102 boards (34 x 3), got ${count}`);
-  check(by.Low.length === 34 && by.Medium.length === 34 && by.High.length === 34,
+  const N = sandbox.SCREENS.length;
+  check(N === 36, `expected 36 registered screens, got ${N}`);
+  check(count === N * 3, `expected ${N * 3} boards (${N} x 3), got ${count}`);
+  check(by.Low.length === N && by.Medium.length === N && by.High.length === N,
     `boards per level: low ${by.Low.length}, medium ${by.Medium.length}, high ${by.High.length}`);
   check(stats.warnings.length === 0, 'stub warnings: ' + stats.warnings.slice(0, 3).join('; '));
 
@@ -184,7 +186,7 @@ function sameGeometry(a, b, where, isRoot) {
     const solo = load();
     await solo.sandbox.generate({ seed: '#2196F3', mode: 'light' });
     const soloBoards = new Map(solo.figma.currentPage.children
-      .filter((n) => n.type === 'FRAME' && n.name.includes(' / ')).map((b) => [b.name, b]));
+      .filter((n) => n.type === 'FRAME' && n.name.includes(' / ')).map((b) => [key(b), b]));
     let compared = 0;
     for (const b of by.High) {
       const s = soloBoards.get(key(b));
@@ -198,12 +200,12 @@ function sameGeometry(a, b, where, isRoot) {
 
   // --- 3. other combinations -----------------------------------------------
   const combos = [
-    { mode: 'dark', fidelities: ['low', 'medium', 'high'], expect: 102 },
-    { mode: 'both', fidelities: ['low', 'medium', 'high'], expect: 136 },
-    { mode: 'light', fidelities: ['low'], expect: 34 },
-    { mode: 'light', fidelities: ['medium', 'high'], expect: 68 },
+    { mode: 'dark', fidelities: ['low', 'medium', 'high'], expect: 108 },
+    { mode: 'both', fidelities: ['low', 'medium', 'high'], expect: 144 },
+    { mode: 'light', fidelities: ['low'], expect: 36 },
+    { mode: 'light', fidelities: ['medium', 'high'], expect: 72 },
     { mode: 'light', fidelities: ['low', 'medium'], groups: ['Calculator', 'Life'], expect: 12 },
-    { mode: 'light', fidelities: ['nonsense'], expect: 34 },
+    { mode: 'light', fidelities: ['nonsense'], expect: 36 },
   ];
   for (const c of combos) {
     const r = load();

@@ -2,7 +2,7 @@
 
 A Figma plugin that redraws **every screen of the app** as native, editable Figma
 frames: Onboarding, Notes, Habits, Calendar, Calculator, Life Journey and
-Settings — 34 boards in total, including the empty states, bottom sheets and
+Settings — 36 boards in total, including the empty states, bottom sheets and
 dialogs, in light and dark.
 
 Every board can be drawn at **low, medium and high fidelity**, laid out so each
@@ -44,7 +44,7 @@ and click any finished step at the top to jump to it.
 
 | Step | It asks | Options |
 | --- | --- | --- |
-| **1 · Screens** | Which screens should I create? | Tick whole features, or press **Choose** on a feature to pick single screens. Shortcuts: **All 34**, **Main 6** (one screen per bottom-nav tab), **None**. |
+| **1 · Screens** | Which screens should I create? | Tick whole features, or press **Choose** on a feature to pick single screens. Shortcuts: **All 36**, **Main 6** (one screen per bottom-nav tab), **None**. |
 | **2 · Fidelity** | Which fidelity should I create? | **Low**, **Medium**, **High**, in any combination. Shortcuts: **All three**, **Low only**, **Medium only**, **High only**. |
 | **3 · Layout** | How should I lay them out? | With more than one level: **Side by side** (each screen's levels next to each other on one panel) or **Stacked** (one row per level, so each screen's levels form a column). With High: the seed colour and Light / Dark / Both theme. Skipped entirely when there is nothing to ask, e.g. *Low only*. |
 | **4 · Create** | A summary of your choices and the exact number of boards | **Create N boards** draws them. |
@@ -53,8 +53,11 @@ The seed colour is the same one the app feeds to `ColorScheme.fromSeed`; the ten
 presets are the app's own picker swatches. Low and Medium are always drawn
 light: a greyscale dark-mode wireframe adds nothing.
 
-Boards are laid out in labelled bands, one band per feature, and the viewport
-zooms to the new boards. Run it again with different choices and the new set is
+Boards are laid out in bands, one band per feature, and the viewport zooms to
+the new boards. Figma prints every board's name just above it, so nothing else
+is placed there: in **Stacked** the feature and level names sit in a margin to
+the left of each row, and in **Side by side** the screen name heads each panel
+with the level name under each board. Run it again with different choices and the new set is
 placed to the right of what is already on the page, never on top of it.
 
 Each run takes a second or two and produces roughly 2,900 nodes per theme.
@@ -71,11 +74,18 @@ Each run takes a second or two and produces roughly 2,900 nodes per theme.
 | **Calendar** | Month, Week, Day (hour rail with placed event blocks), Agenda timeline, Agenda empty, Event editor sheet, Day detail sheet |
 | **Calculator** | Basic keypad, Scientific keypad, History sheet |
 | **Life** | Date-of-birth setup, Journey with the live badge and metric grid, Life-expectancy dialog |
-| **Settings** | The full scrolling screen with all six sections, plus the Clear-data, Final-confirmation and About dialogs |
+| **Settings** | The scrolling screen with all six sections, drawn as three phone-sized boards (top, middle, bottom), plus the Clear-data, Final-confirmation and About dialogs |
 
-Boards are 412 × 915 dp — a Pixel-class Android viewport, matching the app's
-logical pixel space 1:1, so measurements you take in Figma are the numbers you
-would write in Dart.
+Every board is exactly 412 × 915 dp — a Pixel-class Android viewport, matching
+the app's logical pixel space 1:1, so measurements you take in Figma are the
+numbers you would write in Dart. Screens that scroll (Habits analytics, Life
+journey, Settings) are drawn as the phone shows them, content beyond the
+screen scrolled out of view; Settings is long enough to be split into three
+boards so none of it is lost.
+
+Text keeps the app's limits too: where a card gives text a fixed number of
+lines, the extra is cut off with "…", as `maxLines` does in the app, instead
+of running over the row below.
 
 ---
 
@@ -153,7 +163,7 @@ node test/selection.js  # screen picking and layouts (also part of npm test)
 `test/figma-stub.js` is a small stand-in for the Figma scene API that validates
 what the real one validates — colour ranges, enum values, fonts loaded before
 use, minimum node sizes — so a broken builder fails in the terminal rather than
-in front of you. `test/run.js` exercises all 34 screens across eight
+in front of you. `test/run.js` exercises all 36 screens across eight
 seed/theme combinations including the `#000000` and `#FFFFFF` edge cases.
 
 `test/fidelity.js` checks the Low and Medium boards against High: every node
@@ -163,10 +173,18 @@ exactly the body copy, and its grey lines fit their boxes for wrapped text of
 every size; and High inside a mixed run is identical to a High-only run.
 
 `test/selection.js` checks the screen picker and layouts: the panel receives
-all 34 screens; each one draws exactly its own board; unknown or empty
-selections are refused; side by side puts each screen's levels on one row, in
-order, inset inside their panel, with nothing overlapping; and repeated runs on
-one page land clear of each other.
+all 36 screens; each one draws exactly its own 412 × 915 board; unknown or
+empty selections are refused; side by side puts each screen's levels on one
+row, in order, inset inside their panel; no label touches a board, another
+label, or the band above a board where Figma prints the frame's name (sized for
+10% zoom); repeated runs on one page land clear of each other; and a run that
+fails part-way leaves the page as it found it.
+
+`test/overflow.js` uses `test/layout-mock.js`, a stand-in that wraps text
+across lines and, like Figma, never grows a text box whose height was set. It
+fails if any text needs more lines than its box holds, or any fixed frame's
+content spills out, in every board at every level and theme. It reproduces the
+Notes / Grid overlap seen in real Figma on the earlier version, and passes now.
 
 `test/audit.js` walks the result and reports anything whose content exceeds its
 frame, in the spirit of the app's own `test/layout_regression_test.dart`. One

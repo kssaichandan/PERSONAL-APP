@@ -205,8 +205,23 @@ function Text(chars, o) {
   t.fills = [solid(o.color || '#000000', o.opacity)];
   if (o.align) t.textAlignHorizontal = o.align;
   if (o.w !== undefined) {
-    t.textAutoResize = o.maxLines === 1 ? 'NONE' : 'HEIGHT';
-    t.resize(o.w, o.h !== undefined ? o.h : t.height);
+    // The resize mode is set *after* the width, so the final state never
+    // depends on how resize() treats the mode it found:
+    //  - a fixed height (or a single line) is a fixed box that truncates with
+    //    an ellipsis, like the app's maxLines + TextOverflow.ellipsis. Figma
+    //    never grows a fixed box, so untruncated extra lines would spill over
+    //    whatever sits below it (the overlap seen on Notes / Grid);
+    //  - otherwise the box keeps its width and grows to fit the wrapped text.
+    var lineH = line || size * 1.35;
+    var fixed = o.h !== undefined || o.maxLines === 1;
+    var limit = o.maxLines || (o.h !== undefined ? Math.max(1, Math.floor(o.h / lineH + 0.001)) : 0);
+    t.resize(o.w, t.height);
+    t.textAutoResize = fixed ? 'NONE' : 'HEIGHT';
+    if (fixed) t.resize(o.w, o.h !== undefined ? o.h : lineH * limit);
+    if (limit) {
+      t.textTruncation = 'ENDING';
+      t.maxLines = limit;
+    }
   } else {
     t.textAutoResize = 'WIDTH_AND_HEIGHT';
   }

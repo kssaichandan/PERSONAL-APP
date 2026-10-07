@@ -131,7 +131,7 @@
     <h2>Which screens should I create?</h2>
     <p class="lead">Tick whole features or open one to pick single screens.</p>
     <div class="quick">
-      <button class="chip" type="button" data-pick="all">All 34</button>
+      <button class="chip" type="button" data-pick="all" id="pickAll">All screens</button>
       <button class="chip" type="button" data-pick="main">Main 6 (one per tab)</button>
       <button class="chip" type="button" data-pick="none">None</button>
     </div>
@@ -536,6 +536,7 @@
     if (msg.type === 'screens') {
       screens = msg.screens || [];
       groupOrder = msg.groups || [];
+      $('pickAll').textContent = 'All ' + screens.length;
       renderScreens();
       return;
     }

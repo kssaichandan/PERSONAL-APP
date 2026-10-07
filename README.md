@@ -153,7 +153,7 @@ Three Figma plugins live under `tools/`, each installed the same way (Figma
 desktop → Plugins → Development → Import plugin from manifest).
 
 **[`figma-plugin/`](tools/figma-plugin/README.md) — the app, at low, medium
-and high fidelity.** Redraws all 34 mobile screens, including empty states,
+and high fidelity.** Redraws all 36 mobile screens, including empty states,
 bottom sheets and dialogs, as native editable frames. Each screen can be drawn
 as a greyscale wireframe (low), a greyscale mock-up with real text and icons
 (medium) and the full-colour design in light and dark (high). A step-by-step

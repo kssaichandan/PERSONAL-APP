@@ -38,7 +38,7 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
   const listMsg = sent.find((m) => m.type === 'screens');
   check(!!listMsg, 'no screen list sent in reply to ready');
   const list = listMsg ? listMsg.screens : [];
-  check(list.length === 34, `screen list has ${list.length} entries, expected 34`);
+  check(list.length === 36, `screen list has ${list.length} entries, expected 36`);
   check(new Set(list.map((s) => s.id)).size === list.length, 'screen ids are not unique');
   check(JSON.stringify(listMsg.groups) === JSON.stringify(['Onboarding', 'Notes', 'Habits', 'Calendar', 'Calculator', 'Life', 'Settings']),
     'group order sent to the panel changed');
@@ -49,7 +49,8 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
     const n = await r.sandbox.generate({ seed: '#2196F3', mode: 'light', screens: [s.id] });
     const boards = boardsOf(r.figma);
     check(n === 1 && boards.length === 1, `${s.id}: drew ${n} boards (${boards.length} on page), expected 1`);
-    if (boards[0]) check(boards[0].name === `${s.group} / ${s.label}`, `${s.id}: board is "${boards[0].name}", list says "${s.group} / ${s.label}"`);
+    if (boards[0]) check(boards[0].name === `${s.group} / ${s.label} · High`, `${s.id}: board is "${boards[0].name}", list says "${s.group} / ${s.label}"`);
+    if (boards[0]) check(boards[0].width === 412 && boards[0].height === 915, `${s.id}: board is ${boards[0].width}x${boards[0].height}, every board must be 412x915`);
   }
   console.log(`  selection: each of ${list.length} screens draws exactly its own board`);
 
@@ -75,8 +76,8 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
   // --- side by side ------------------------------------------------------------
   const cases = [
     { name: 'main six, all levels', screens: ['notes-list', 'habits-today', 'calendar-month', 'calculator-basic', 'life-journey', 'settings-all'], fidelities: ['low', 'medium', 'high'], mode: 'light', per: 3 },
-    { name: 'all 34, all levels', fidelities: ['low', 'medium', 'high'], mode: 'light', per: 3 },
-    { name: 'all 34, low + high both themes', fidelities: ['low', 'high'], mode: 'both', per: 3 },
+    { name: 'all screens, all levels', fidelities: ['low', 'medium', 'high'], mode: 'light', per: 3 },
+    { name: 'all screens, low + high both themes', fidelities: ['low', 'high'], mode: 'both', per: 3 },
     { name: 'two screens, medium + high', screens: ['notes-editor', 'habits-analytics'], fidelities: ['medium', 'high'], mode: 'dark', per: 2 },
   ];
   for (const c of cases) {
@@ -110,12 +111,12 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
       check(set.length === c.per, `${c.name}: ${key} has ${set.length} boards, expected ${c.per}`);
       // One row, in level order, inside its own panel.
       check(set.every((b) => Math.abs(b.y - set[0].y) < 0.01), `${c.name}: ${key} boards are not on one row`);
-      const order = set.map((b) => b.name.split(' · ')[1]);
+      const order = set.map((b) => b.name.split(' · ').slice(1).join(' · '));
       const want = [];
       msg.fidelities.forEach((l) => {
         if (l !== 'high') want.push(l === 'low' ? 'Low' : 'Medium');
-        else if (msg.mode === 'both') want.push('High', 'High (dark)');
-        else want.push(msg.mode === 'dark' ? 'High (dark)' : 'High');
+        else if (msg.mode === 'both') want.push('High · light', 'High · dark');
+        else want.push('High');
       });
       check(JSON.stringify(order) === JSON.stringify(want), `${c.name}: ${key} order ${order} vs ${want}`);
       const panel = panels.find((p) => p.name === 'Set / ' + key);
@@ -153,6 +154,45 @@ const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (overlaps(all[i], all[j])) clash++;
     check(clash === 0, `${clash} board pairs overlap after three runs on one page`);
     console.log('  repeat runs: each new run is placed clear of the previous ones');
+  }
+
+  // --- labels never collide with boards or with Figma's frame names --------------
+  // Figma writes each top-level frame's name in a band just above it, at a fixed
+  // on-screen size. At 10% zoom that band is about 160 canvas px tall. None of
+  // our labels may sit in it, or on a board.
+  {
+    const BAND = 160;
+    const runs = [
+      { name: 'stacked, three levels', fidelities: ['low', 'medium', 'high'] },
+      { name: 'stacked, high only, both themes', mode: 'both' },
+      { name: 'side by side, three levels', fidelities: ['low', 'medium', 'high'], layout: 'side' },
+      { name: 'side by side, low + high both', fidelities: ['low', 'high'], layout: 'side', mode: 'both' },
+      { name: 'single level, medium', fidelities: ['medium'] },
+    ];
+    for (const run of runs) {
+      const r = load();
+      await r.sandbox.generate(Object.assign({ seed: '#2196F3', mode: 'light' }, run));
+      const page = r.figma.currentPage.children;
+      const boards = page.filter((n) => n.type === 'FRAME');
+      const labels = page.filter((n) => n.type === 'TEXT');
+      const bands = boards.map((b) => ({ x: b.x, y: b.y - BAND, width: b.width, height: BAND, name: b.name }));
+      let hits = 0;
+      for (const l of labels) {
+        for (const b of boards) if (overlaps(l, b)) { hits++; if (hits < 4) check(false, `${run.name}: label "${l.characters}" sits on board ${b.name}`); }
+        for (const band of bands) if (overlaps(l, band)) { hits++; if (hits < 4) check(false, `${run.name}: label "${l.characters}" sits in the name band of ${band.name}`); }
+      }
+      // Labels must not overlap each other.
+      for (let i = 0; i < labels.length; i++) for (let j = i + 1; j < labels.length; j++) {
+        if (overlaps(labels[i], labels[j])) { hits++; if (hits < 4) check(false, `${run.name}: labels "${labels[i].characters}" and "${labels[j].characters}" overlap`); }
+      }
+      // Boards must not sit in each other's name band either.
+      for (const band of bands) for (const b of boards) {
+        if (b.name !== band.name && overlaps(b, band)) { hits++; if (hits < 4) check(false, `${run.name}: ${b.name} covers the name of ${band.name}`); }
+      }
+      check(hits === 0, `${run.name}: ${hits} label/name collisions`);
+      check(boards.every((b) => b.width === 412 && b.height === 915), `${run.name}: not every board is 412x915`);
+    }
+    console.log('  labels: nothing overlaps a board or the name Figma draws above it (to 10% zoom)');
   }
 
   // --- a run that fails part-way cleans up after itself -----------------------

@@ -179,9 +179,12 @@ function AboutSection() {
   ]);
 }
 
-function buildSettings(schemes) {
+// Settings is three screenfuls long, so it is drawn as three phone-sized
+// boards scrolled to the top, middle and bottom rather than one tall board.
+function buildSettings(schemes, page) {
+  page = page || 0;
   return Screen({
-    name: 'Settings / All sections', navIndex: 5, scroll: true,
+    name: 'Settings / All sections (' + (page + 1) + ' of 3)', navIndex: 5, scroll: true, scrollPage: page,
     appBar: AppBar('Settings'),
     px: 16, pt: 12, pb: 36, gap: 16,
     children: [
