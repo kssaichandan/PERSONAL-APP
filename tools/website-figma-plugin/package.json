@@ -1,10 +1,12 @@
 {
-  "name": "personal-app-website-wireframes",
-  "version": "1.0.0",
+  "name": "personal-app-website-figma-plugin",
+  "version": "2.0.0",
   "private": true,
-  "description": "Figma plugin that draws low-fidelity wireframes for the website version of Personal App.",
+  "description": "Figma plugin that draws every page of the Personal App website at low, medium and high fidelity.",
   "scripts": {
     "build": "node build.js",
-    "test": "node build.js && node test/run.js"
+    "test": "node build.js && node test/run.js && node test/fidelity.js && node test/selection.js && node test/overflow.js",
+    "audit": "node build.js && node test/audit.js",
+    "render": "node build.js && node test/render.js"
   }
 }

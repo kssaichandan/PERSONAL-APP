@@ -11,7 +11,7 @@ styling decisions.
 > progression; use it when you need the three levels to match. This plugin is
 > the quick sketching tool: any frame size, greeking on demand, and 16 generic
 > app templates beyond this app. [`../website-figma-plugin/`](../website-figma-plugin/README.md)
-> draws low-fidelity wireframes for a **desktop website** version.
+> draws every page of the **website** at low, medium and high fidelity.
 
 ![The six app screens as generated](docs/preview-app-screens.png)
 

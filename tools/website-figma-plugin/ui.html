@@ -1,131 +1,559 @@
 <style>
   :root {
-    --bg:#fff; --fg:#1b1b1f; --muted:#5f6368; --line:#e3e3e7;
-    --field:#f4f4f7; --accent:#1f2328; --accent-ink:#fff;
+    --bg: #ffffff; --fg: #1b1b1f; --muted: #5f6368;
+    --line: #e3e3e7; --field: #f4f4f7; --accent: #2196f3; --accent-ink: #ffffff;
+    --accent-soft: rgba(33, 150, 243, .10); --danger: #d93025;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg:#2c2c2c; --fg:#e9e9ec; --muted:#a3a3a9; --line:#444448;
-      --field:#383838; --accent:#e9e9ec; --accent-ink:#1b1b1f;
+      --bg: #2c2c2c; --fg: #e9e9ec; --muted: #a3a3a9;
+      --line: #444448; --field: #383838; --accent: #7cb8f7; --accent-ink: #10243a;
+      --accent-soft: rgba(124, 184, 247, .14); --danger: #f28b82;
     }
   }
-  * { box-sizing:border-box; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
   body {
-    margin:0; padding:16px; background:var(--bg); color:var(--fg);
-    font:11px/1.45 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    display: flex; flex-direction: column; background: var(--bg); color: var(--fg);
+    font: 11px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  h1 { font-size:13px; font-weight:650; margin:0 0 2px; letter-spacing:-.2px; }
-  p.sub { margin:0 0 16px; color:var(--muted); }
-  fieldset { border:0; margin:0 0 16px; padding:0; }
-  legend { padding:0 0 8px; font-weight:650; font-size:10px; letter-spacing:.7px;
-           text-transform:uppercase; color:var(--muted); }
-  .segmented { display:flex; gap:4px; background:var(--field); padding:3px; border-radius:9px; }
-  .segmented label { flex:1; }
-  .segmented input { position:absolute; opacity:0; pointer-events:none; }
-  .segmented span { display:block; text-align:center; padding:7px 0; border-radius:6px;
-                    cursor:pointer; font-weight:550; color:var(--muted); }
-  .segmented input:checked + span { background:var(--bg); color:var(--fg); box-shadow:0 1px 3px rgba(0,0,0,.12); }
-  .screens { display:grid; grid-template-columns:1fr 1fr; gap:2px 10px; }
-  .screens label { display:flex; align-items:center; gap:7px; padding:5px 0; cursor:pointer; }
-  .screens input { margin:0; accent-color:var(--accent); }
-  .check { display:flex; align-items:center; gap:8px; cursor:pointer; padding:4px 0; }
-  .check input { margin:0; accent-color:var(--accent); }
-  .hint { color:var(--muted); margin:4px 0 0 22px; }
-  .actions { display:flex; gap:8px; align-items:center; }
-  button.primary { flex:1; height:36px; border:0; border-radius:8px; cursor:pointer;
-                   background:var(--accent); color:var(--accent-ink); font:inherit; font-weight:650; }
-  button.primary:disabled { opacity:.55; cursor:progress; }
-  button.ghost { height:36px; padding:0 12px; border:1px solid var(--line); border-radius:8px;
-                 background:none; color:var(--fg); font:inherit; cursor:pointer; }
-  .status { margin-top:10px; min-height:15px; color:var(--muted); }
-  .status.error { color:#d93025; }
-  .linkish { margin-top:2px; background:none; border:0; padding:0; cursor:pointer;
-             color:var(--fg); font:inherit; text-decoration:underline; }
+  header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); flex: none; }
+  h1 { font-size: 13px; font-weight: 650; margin: 0 0 10px; letter-spacing: -0.2px; }
+  .steps { display: flex; gap: 4px; }
+  .steps button {
+    flex: 1; border: 0; background: none; padding: 0; text-align: left; cursor: default;
+    font: inherit; color: var(--muted);
+  }
+  .steps button::before {
+    content: ""; display: block; height: 3px; border-radius: 2px; background: var(--line); margin-bottom: 5px;
+  }
+  .steps button.done { cursor: pointer; color: var(--fg); }
+  .steps button.done::before { background: var(--accent); opacity: .45; }
+  .steps button.current { color: var(--fg); font-weight: 650; }
+  .steps button.current::before { background: var(--accent); }
+  .steps button.skipped { opacity: .45; }
+
+  main { flex: 1; overflow-y: auto; padding: 14px 16px; }
+  section[hidden] { display: none; }
+  h2 { font-size: 13px; font-weight: 650; margin: 0 0 3px; }
+  p.lead { margin: 0 0 12px; color: var(--muted); }
+  h3 {
+    margin: 16px 0 8px; font-weight: 650; font-size: 10px;
+    letter-spacing: 0.7px; text-transform: uppercase; color: var(--muted);
+  }
+  h3:first-of-type { margin-top: 4px; }
+
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--field); color: var(--fg);
+    border-radius: 999px; padding: 4px 10px; font: inherit; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); }
+
+  .group { border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; }
+  .group-head { display: flex; align-items: center; gap: 8px; padding: 7px 8px 7px 10px; }
+  .group-head label { flex: 1; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .expand {
+    border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px;
+    font: inherit; border-radius: 4px;
+  }
+  .expand:hover { background: var(--field); }
+  .group-body { padding: 0 10px 8px 30px; display: grid; gap: 1px; }
+  .group-body[hidden] { display: none; }
+  .group-body label { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+  input[type="checkbox"], input[type="radio"] { margin: 0; accent-color: var(--accent); }
+
+  .cards { display: grid; gap: 8px; }
+  .card {
+    display: flex; gap: 10px; align-items: center; padding: 10px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 10px;
+  }
+  .card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+  .card input { flex: none; }
+  .card svg { flex: none; border-radius: 4px; }
+  .card strong { display: block; font-size: 12px; font-weight: 650; margin-bottom: 1px; }
+  .card span { color: var(--muted); }
+
+  .seed-row { display: flex; gap: 8px; align-items: center; }
+  input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  input[type="text"] {
+    flex: 1; height: 28px; padding: 0 8px; font: inherit; color: var(--fg);
+    background: var(--field); border: 1px solid var(--line); border-radius: 6px;
+  }
+  .swatches { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .swatch { width: 20px; height: 20px; border-radius: 10px; border: 1px solid rgba(0,0,0,.14); cursor: pointer; padding: 0; }
+  .segmented { display: flex; gap: 4px; background: var(--field); padding: 3px; border-radius: 9px; }
+  .segmented label { flex: 1; }
+  .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented span { display: block; text-align: center; padding: 6px 0; border-radius: 6px; cursor: pointer; font-weight: 550; color: var(--muted); }
+  .segmented input:checked + span { background: var(--bg); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+
+  .summary { border: 1px solid var(--line); border-radius: 10px; }
+  .summary div { display: flex; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
+  .summary div:first-child { border-top: 0; }
+  .summary dt { flex: none; width: 74px; color: var(--muted); }
+  .summary dd { margin: 0; flex: 1; }
+  .summary small { display: block; color: var(--muted); margin-top: 2px; }
+  .total { margin: 12px 0 0; font-size: 12px; }
+  .total b { font-size: 16px; }
+  .note { color: var(--muted); margin: 6px 0 0; }
+
+  footer {
+    flex: none; display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px 12px; border-top: 1px solid var(--line);
+  }
+  .status { flex: 1; color: var(--muted); min-width: 0; }
+  .status.error { color: var(--danger); }
+  .status.ok { color: var(--fg); font-weight: 600; }
+  button.primary, button.ghost {
+    height: 32px; padding: 0 14px; border-radius: 7px; font: inherit; font-weight: 650; cursor: pointer;
+  }
+  button.primary { border: 0; background: var(--accent); color: var(--accent-ink); }
+  button.primary:disabled { opacity: .55; cursor: progress; }
+  button.ghost { border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+  button[hidden] { display: none; }
 </style>
 
-<h1>Website Wireframes</h1>
-<p class="sub">Low-fidelity layouts for the six sections of Personal App, laid out as a desktop website. Greyscale, placeholder copy, no icon set.</p>
+<header>
+  <h1>Personal App — Website (Low · Medium · High)</h1>
+  <nav class="steps" id="steps" aria-label="Steps">
+    <button type="button" data-step="0">1 · Screens</button>
+    <button type="button" data-step="1">2 · Fidelity</button>
+    <button type="button" data-step="2">3 · Layout</button>
+    <button type="button" data-step="3">4 · Create</button>
+  </nav>
+</header>
 
-<fieldset>
-  <legend>Viewport</legend>
-  <div class="segmented">
-    <label><input type="radio" name="vp" value="Desktop" checked><span>Desktop</span></label>
-    <label><input type="radio" name="vp" value="Laptop"><span>Laptop</span></label>
-    <label><input type="radio" name="vp" value="Tablet"><span>Tablet</span></label>
-  </div>
-</fieldset>
+<main>
+  <!-- Step 1 -->
+  <section data-step="0">
+    <h2>Which screens should I create?</h2>
+    <p class="lead">Tick whole features or open one to pick single screens.</p>
+    <div class="quick">
+      <button class="chip" type="button" data-pick="all" id="pickAll">All screens</button>
+      <button class="chip" type="button" data-pick="main">Main 6 (one per section)</button>
+      <button class="chip" type="button" data-pick="none">None</button>
+    </div>
+    <div id="groups"><p class="lead">Loading screens…</p></div>
+  </section>
 
-<fieldset>
-  <legend>Screens</legend>
-  <div class="screens" id="screens"></div>
-  <button class="linkish" id="toggleAll" type="button">Clear all</button>
-</fieldset>
+  <!-- Step 2 -->
+  <section data-step="1" hidden>
+    <h2>Which fidelity should I create?</h2>
+    <p class="lead">Pick one level, or several to compare them.</p>
+    <div class="quick">
+      <button class="chip" type="button" data-levels="low,medium,high">All three</button>
+      <button class="chip" type="button" data-levels="low">Low only</button>
+      <button class="chip" type="button" data-levels="medium">Medium only</button>
+      <button class="chip" type="button" data-levels="high">High only</button>
+    </div>
+    <div class="cards" id="levels">
+      <label class="card">
+        <input type="checkbox" value="low" checked>
+        <svg width="44" height="58" viewBox="0 0 44 58" aria-hidden="true"><rect width="44" height="58" fill="#fff" stroke="#bbb"/><rect x="5" y="6" width="34" height="5" fill="#ddd"/><rect x="5" y="16" width="34" height="12" fill="#f0f0f0" stroke="#bbb"/><rect x="8" y="20" width="18" height="2" rx="1" fill="#c8c8c8"/><rect x="8" y="24" width="12" height="2" rx="1" fill="#c8c8c8"/><rect x="5" y="32" width="34" height="12" fill="#f0f0f0" stroke="#bbb"/><circle cx="9" cy="53" r="2" fill="#bdbdbd"/><circle cx="22" cy="53" r="2" fill="#bdbdbd"/><circle cx="35" cy="53" r="2" fill="#bdbdbd"/></svg>
+        <div><strong>Low</strong><span>Grey boxes and lines. Shows layout and structure only.</span></div>
+      </label>
+      <label class="card">
+        <input type="checkbox" value="medium" checked>
+        <svg width="44" height="58" viewBox="0 0 44 58" aria-hidden="true"><rect width="44" height="58" fill="#f7f7f7" stroke="#bbb"/><text x="22" y="10" font-size="5" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="#333">Notes</text><rect x="5" y="16" width="34" height="12" rx="3" fill="#e6e6e6"/><text x="8" y="22" font-size="3.6" font-family="sans-serif" font-weight="700" fill="#333">Roadmap</text><text x="8" y="26" font-size="3" font-family="sans-serif" fill="#666">Ship the sync…</text><rect x="5" y="32" width="34" height="12" rx="3" fill="#d6d6d6"/><path d="M7 51h4M20 51h4M33 51h4" stroke="#555" stroke-width="1.4"/></svg>
+        <div><strong>Medium</strong><span>Greyscale, but with the real text and icons.</span></div>
+      </label>
+      <label class="card">
+        <input type="checkbox" value="high" checked>
+        <svg width="44" height="58" viewBox="0 0 44 58" aria-hidden="true"><rect width="44" height="58" fill="#f8f9ff" stroke="#bbb"/><text x="22" y="10" font-size="5" text-anchor="middle" font-family="sans-serif" font-weight="700" fill="#1a1c1e">Notes</text><rect x="5" y="16" width="34" height="12" rx="3" fill="#e3edff"/><text x="8" y="22" font-size="3.6" font-family="sans-serif" font-weight="700" fill="#1a1c1e">Roadmap</text><text x="8" y="26" font-size="3" font-family="sans-serif" fill="#44474e">Ship the sync…</text><rect x="5" y="32" width="34" height="12" rx="3" fill="#f9d9a6"/><rect x="5" y="47" width="10" height="7" rx="3.5" fill="#d1e4ff"/><path d="M20 51h4M33 51h4" stroke="#44474e" stroke-width="1.4"/></svg>
+        <div><strong>High</strong><span>The finished design in full colour, light or dark.</span></div>
+      </label>
+    </div>
+  </section>
 
-<fieldset>
-  <legend>Options</legend>
-  <label class="check"><input type="checkbox" id="annot" checked><span>Numbered annotations</span></label>
-  <div class="hint">Adds a notes column beside each board explaining the layout decisions.</div>
-</fieldset>
+  <!-- Step 3 -->
+  <section data-step="2" hidden>
+    <h2>How should I lay them out?</h2>
+    <p class="lead" id="layoutLead">Choose how the levels sit on the canvas.</p>
 
-<div class="actions">
-  <button class="primary" id="run">Draw wireframes</button>
-  <button class="ghost" id="close">Close</button>
-</div>
-<div class="status" id="status"></div>
+    <div id="arrangeBlock">
+      <h3>Arrangement</h3>
+      <div class="cards">
+        <label class="card">
+          <input type="radio" name="layout" value="side" checked>
+          <svg width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><rect x="1" y="4" width="30" height="32" rx="4" fill="currentColor" opacity=".08"/><rect x="33" y="4" width="30" height="32" rx="4" fill="currentColor" opacity=".08"/><rect x="4" y="9" width="7" height="24" fill="#fff" stroke="#999"/><rect x="12.5" y="9" width="7" height="24" fill="#eee" stroke="#999"/><rect x="21" y="9" width="7" height="24" fill="#d1e4ff" stroke="#999"/><rect x="36" y="9" width="7" height="24" fill="#fff" stroke="#999"/><rect x="44.5" y="9" width="7" height="24" fill="#eee" stroke="#999"/><rect x="53" y="9" width="7" height="24" fill="#d1e4ff" stroke="#999"/></svg>
+          <div><strong>Side by side</strong><span>Each screen's Low, Medium and High next to each other on one panel.</span></div>
+        </label>
+        <label class="card">
+          <input type="radio" name="layout" value="stacked">
+          <svg width="64" height="40" viewBox="0 0 64 40" aria-hidden="true"><g stroke="#999"><rect x="4" y="2" width="9" height="11" fill="#fff"/><rect x="16" y="2" width="9" height="11" fill="#fff"/><rect x="28" y="2" width="9" height="11" fill="#fff"/><rect x="4" y="15" width="9" height="11" fill="#eee"/><rect x="16" y="15" width="9" height="11" fill="#eee"/><rect x="28" y="15" width="9" height="11" fill="#eee"/><rect x="4" y="28" width="9" height="11" fill="#d1e4ff"/><rect x="16" y="28" width="9" height="11" fill="#d1e4ff"/><rect x="28" y="28" width="9" height="11" fill="#d1e4ff"/></g></svg>
+          <div><strong>Stacked</strong><span>One row per level. Each screen's levels line up in a column.</span></div>
+        </label>
+      </div>
+    </div>
+
+    <div id="styleBlock">
+      <h3>High-fidelity colours</h3>
+      <div class="seed-row">
+        <input type="color" id="seedPicker" value="#2196F3" aria-label="Seed colour">
+        <input type="text" id="seedHex" value="#2196F3" maxlength="7" spellcheck="false" aria-label="Seed colour hex">
+      </div>
+      <div class="swatches" id="swatches"></div>
+      <h3>High-fidelity theme</h3>
+      <div class="segmented">
+        <label><input type="radio" name="mode" value="light" checked><span>Light</span></label>
+        <label><input type="radio" name="mode" value="dark"><span>Dark</span></label>
+        <label><input type="radio" name="mode" value="both"><span>Both</span></label>
+      </div>
+      <p class="note">Low and Medium are always drawn light.</p>
+    </div>
+  </section>
+
+  <!-- Step 4 -->
+  <section data-step="3" hidden>
+    <h2>Ready to create</h2>
+    <p class="lead">Check the details, then create. Go back to change anything.</p>
+    <dl class="summary" id="summary"></dl>
+    <p class="total" id="total"></p>
+    <p class="note" id="sizeNote"></p>
+  </section>
+</main>
+
+<footer>
+  <div class="status" id="status" role="status"></div>
+  <button class="ghost" id="back" type="button">Back</button>
+  <button class="primary" id="next" type="button">Next</button>
+</footer>
 
 <script>
-  var SCREENS = ['Notes','Habits','Calendar','Calculator','Life','Settings'];
-  var screensEl = document.getElementById('screens');
-  SCREENS.forEach(function (name) {
-    var l = document.createElement('label');
-    l.innerHTML = '<input type="checkbox" value="' + name + '" checked><span>' + name + '</span>';
-    screensEl.appendChild(l);
+(function () {
+  // Everything is scoped: a top-level `var status` would silently become the
+  // browser's legacy window.status string and no message would ever show.
+
+  // The website's own accent presets (Settings → Accent Color Theme).
+  var PRESETS = ['#2196F3', '#3F51B5', '#009688', '#4CAF50', '#FF9800',
+                 '#F44336', '#E91E63', '#9C27B0', '#607D8B', '#795548'];
+  // One page per sidebar section: the quickest set that covers the whole site.
+  var MAIN_SIX = ['notes-grid', 'habits-today', 'calendar-month', 'calculator-basic', 'life-journey', 'settings-top'];
+  var LEVEL_NAMES = { low: 'Low', medium: 'Medium', high: 'High' };
+
+  var screens = [];
+  var groupOrder = [];
+  var step = 0;
+  var busy = false;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var statusEl = $('status');
+  var nextBtn = $('next');
+  var backBtn = $('back');
+
+  function say(text, kind) {
+    statusEl.textContent = text || '';
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  // --- step 1: screens -----------------------------------------------------
+  function renderScreens() {
+    var host = $('groups');
+    host.innerHTML = '';
+    groupOrder.forEach(function (group) {
+      var items = screens.filter(function (s) { return s.group === group; });
+      if (!items.length) return;
+      var box = document.createElement('div');
+      box.className = 'group';
+      box.dataset.group = group;
+
+      var head = document.createElement('div');
+      head.className = 'group-head';
+      var label = document.createElement('label');
+      var all = document.createElement('input');
+      all.type = 'checkbox';
+      all.className = 'group-toggle';
+      label.appendChild(all);
+      label.appendChild(document.createTextNode(group));
+      var count = document.createElement('span');
+      count.className = 'count';
+      var expand = document.createElement('button');
+      expand.type = 'button';
+      expand.className = 'expand';
+      expand.textContent = 'Choose ▾';
+      expand.setAttribute('aria-expanded', 'false');
+      head.appendChild(label);
+      head.appendChild(count);
+      head.appendChild(expand);
+
+      var body = document.createElement('div');
+      body.className = 'group-body';
+      body.hidden = true;
+      items.forEach(function (s) {
+        var row = document.createElement('label');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = s.id;
+        cb.checked = true;
+        cb.className = 'screen';
+        row.appendChild(cb);
+        row.appendChild(document.createTextNode(s.label));
+        body.appendChild(row);
+      });
+
+      all.onchange = function () {
+        body.querySelectorAll('input.screen').forEach(function (cb) { cb.checked = all.checked; });
+        refresh();
+      };
+      body.onchange = refresh;
+      expand.onclick = function () {
+        body.hidden = !body.hidden;
+        expand.textContent = body.hidden ? 'Choose ▾' : 'Close ▴';
+        expand.setAttribute('aria-expanded', String(!body.hidden));
+      };
+
+      box.appendChild(head);
+      box.appendChild(body);
+      host.appendChild(box);
+    });
+    refresh();
+  }
+
+  function selectedScreens() {
+    var ids = [];
+    document.querySelectorAll('#groups input.screen:checked').forEach(function (cb) { ids.push(cb.value); });
+    return ids;
+  }
+
+  document.querySelectorAll('[data-pick]').forEach(function (button) {
+    button.onclick = function () {
+      var pick = button.dataset.pick;
+      document.querySelectorAll('#groups input.screen').forEach(function (cb) {
+        cb.checked = pick === 'all' || (pick === 'main' && MAIN_SIX.indexOf(cb.value) !== -1);
+      });
+      refresh();
+    };
   });
 
-  var status = document.getElementById('status');
-  var run = document.getElementById('run');
-  var toggleAll = document.getElementById('toggleAll');
+  // --- step 2: fidelity ----------------------------------------------------
+  function selectedLevels() {
+    var levels = [];
+    document.querySelectorAll('#levels input:checked').forEach(function (cb) { levels.push(cb.value); });
+    return levels;
+  }
+  $('levels').onchange = refresh;
+  document.querySelectorAll('[data-levels]').forEach(function (button) {
+    button.onclick = function () {
+      var want = button.dataset.levels.split(',');
+      document.querySelectorAll('#levels input').forEach(function (cb) { cb.checked = want.indexOf(cb.value) !== -1; });
+      refresh();
+    };
+  });
 
-  toggleAll.onclick = function () {
-    var boxes = screensEl.querySelectorAll('input');
-    var off = toggleAll.textContent === 'Clear all';
-    boxes.forEach(function (b) { b.checked = !off; });
-    toggleAll.textContent = off ? 'Select all' : 'Clear all';
+  // --- step 3: layout and colours -------------------------------------------
+  var picker = $('seedPicker');
+  var hex = $('seedHex');
+  PRESETS.forEach(function (colour) {
+    var b = document.createElement('button');
+    b.className = 'swatch';
+    b.type = 'button';
+    b.style.background = colour;
+    b.title = colour;
+    b.setAttribute('aria-label', 'Seed colour ' + colour);
+    b.onclick = function () { picker.value = colour; hex.value = colour; refresh(); };
+    $('swatches').appendChild(b);
+  });
+  picker.oninput = function () { hex.value = picker.value.toUpperCase(); refresh(); };
+  hex.oninput = function () {
+    var v = hex.value.trim();
+    if (/^#?[0-9a-fA-F]{6}$/.test(v)) picker.value = v.charAt(0) === '#' ? v : '#' + v;
+    refresh();
   };
+  document.querySelectorAll('input[name="layout"], input[name="mode"]').forEach(function (r) { r.onchange = refresh; });
 
-  run.onclick = function () {
-    var screens = [];
-    screensEl.querySelectorAll('input:checked').forEach(function (b) { screens.push(b.value); });
-    if (!screens.length) {
-      status.className = 'status error';
-      status.textContent = 'Pick at least one screen.';
-      return;
+  function seedValue() {
+    var v = hex.value.trim();
+    if (!/^#?[0-9a-fA-F]{6}$/.test(v)) return null;
+    return (v.charAt(0) === '#' ? v : '#' + v).toUpperCase();
+  }
+  function radio(name) { return document.querySelector('input[name="' + name + '"]:checked').value; }
+
+  // Step 3 only matters with more than one level (arrangement) or with High
+  // (colours). With a single Low or Medium level there is nothing to ask.
+  function needsLayoutStep() {
+    var levels = selectedLevels();
+    return levels.length > 1 || levels.indexOf('high') !== -1;
+  }
+
+  function boardCount() {
+    var n = selectedScreens().length;
+    var levels = selectedLevels();
+    var perScreen = 0;
+    levels.forEach(function (l) { perScreen += (l === 'high' && radio('mode') === 'both') ? 2 : 1; });
+    return { screens: n, perScreen: perScreen, total: n * perScreen };
+  }
+
+  // --- step 4: summary -----------------------------------------------------
+  function renderSummary() {
+    var ids = selectedScreens();
+    var levels = selectedLevels();
+    var byGroup = [];
+    groupOrder.forEach(function (group) {
+      var all = screens.filter(function (s) { return s.group === group; });
+      var picked = all.filter(function (s) { return ids.indexOf(s.id) !== -1; });
+      if (!picked.length) return;
+      byGroup.push(group + ': ' + (picked.length === all.length ? 'all ' + all.length
+        : picked.map(function (s) { return s.label; }).join(', ')));
+    });
+
+    var rows = [
+      ['Screens', ids.length + ' screen' + (ids.length === 1 ? '' : 's'), byGroup.join(' · ')],
+      ['Fidelity', levels.map(function (l) { return LEVEL_NAMES[l]; }).join(', ') + (levels.length === 1 ? ' only' : ''), ''],
+    ];
+    if (levels.length > 1) {
+      rows.push(['Layout', radio('layout') === 'side' ? 'Side by side' : 'Stacked',
+        radio('layout') === 'side' ? 'Levels of each screen next to each other' : 'One row per level']);
     }
-    run.disabled = true;
-    status.className = 'status';
-    status.textContent = 'Drawing…';
+    if (levels.indexOf('high') !== -1) {
+      var mode = radio('mode');
+      rows.push(['High colours', (seedValue() || '?') + ', ' + (mode === 'both' ? 'light and dark' : mode + ' theme'), '']);
+    }
+
+    var dl = $('summary');
+    dl.innerHTML = '';
+    rows.forEach(function (r) {
+      var div = document.createElement('div');
+      var dt = document.createElement('dt');
+      dt.textContent = r[0];
+      var dd = document.createElement('dd');
+      dd.textContent = r[1];
+      if (r[2]) {
+        var small = document.createElement('small');
+        small.textContent = r[2];
+        dd.appendChild(small);
+      }
+      div.appendChild(dt);
+      div.appendChild(dd);
+      dl.appendChild(div);
+    });
+
+    var c = boardCount();
+    $('total').innerHTML = '';
+    var b = document.createElement('b');
+    b.textContent = c.total;
+    $('total').appendChild(document.createTextNode('This will draw '));
+    $('total').appendChild(b);
+    $('total').appendChild(document.createTextNode(' board' + (c.total === 1 ? '' : 's') +
+      ' (' + c.screens + ' × ' + c.perScreen + ').'));
+    $('sizeNote').textContent = c.total > 60 ? 'A large set: Figma may pause for a few seconds while it draws.' : '';
+  }
+
+  // --- navigation ------------------------------------------------------------
+  function problemWith(s) {
+    if (s === 0 && !selectedScreens().length) return 'Pick at least one screen.';
+    if (s === 1 && !selectedLevels().length) return 'Pick at least one fidelity level.';
+    if (s === 2 && selectedLevels().indexOf('high') !== -1 && !seedValue()) return 'The colour must be a 6-digit hex value, like #2196F3.';
+    return null;
+  }
+
+  function show(s) {
+    step = s;
+    document.querySelectorAll('main section').forEach(function (sec) { sec.hidden = Number(sec.dataset.step) !== s; });
+    $('arrangeBlock').hidden = selectedLevels().length < 2;
+    $('styleBlock').hidden = selectedLevels().indexOf('high') === -1;
+    $('layoutLead').textContent = selectedLevels().length < 2
+      ? 'Pick the colours for the High-fidelity screens.'
+      : 'Choose how the levels sit on the canvas.';
+    if (s === 3) renderSummary();
+    say('');
+    refresh();
+    document.querySelector('main').scrollTop = 0;
+  }
+
+  function refresh() {
+    // Group toggles mirror their screens: ticked, unticked or partly ticked.
+    document.querySelectorAll('#groups .group').forEach(function (box) {
+      var cbs = box.querySelectorAll('input.screen');
+      var on = box.querySelectorAll('input.screen:checked').length;
+      var toggle = box.querySelector('.group-toggle');
+      toggle.checked = on === cbs.length;
+      toggle.indeterminate = on > 0 && on < cbs.length;
+      box.querySelector('.count').textContent = on + '/' + cbs.length;
+    });
+
+    var skip = !needsLayoutStep();
+    document.querySelectorAll('#steps button').forEach(function (b) {
+      var i = Number(b.dataset.step);
+      b.className = (i === step ? 'current' : (i < step ? 'done' : '')) + (i === 2 && skip ? ' skipped' : '');
+    });
+
+    backBtn.hidden = step === 0;
+    if (step === 3) {
+      nextBtn.textContent = busy ? 'Creating…' : 'Create ' + boardCount().total + ' boards';
+    } else {
+      nextBtn.textContent = 'Next';
+    }
+    nextBtn.disabled = busy;
+    if (step === 0 && screens.length) say(selectedScreens().length + ' of ' + screens.length + ' screens selected');
+  }
+
+  nextBtn.onclick = function () {
+    var problem = problemWith(step);
+    if (problem) { say(problem, 'error'); return; }
+    if (step === 3) { create(); return; }
+    var to = step + 1;
+    if (to === 2 && !needsLayoutStep()) to = 3;
+    show(to);
+  };
+  backBtn.onclick = function () {
+    var to = step - 1;
+    if (to === 2 && !needsLayoutStep()) to = 1;
+    show(Math.max(0, to));
+  };
+  document.querySelectorAll('#steps button').forEach(function (b) {
+    b.onclick = function () {
+      var i = Number(b.dataset.step);
+      if (i >= step || busy) return; // only completed steps are clickable
+      if (i === 2 && !needsLayoutStep()) return;
+      show(i);
+    };
+  });
+
+  function create() {
+    for (var s = 0; s < 3; s++) {
+      var problem = problemWith(s);
+      if (problem) { show(s); say(problem, 'error'); return; }
+    }
+    busy = true;
+    refresh();
+    say('Drawing… this can take a few seconds.');
+    var levels = selectedLevels();
     parent.postMessage({ pluginMessage: {
       type: 'generate',
-      viewport: document.querySelector('input[name="vp"]:checked').value,
-      screens: screens,
-      annotations: document.getElementById('annot').checked,
+      screens: selectedScreens(),
+      fidelities: levels,
+      layout: radio('layout'),
+      seed: levels.indexOf('high') !== -1 ? seedValue() : '#2196F3',
+      mode: radio('mode'),
     } }, '*');
-  };
+  }
 
-  document.getElementById('close').onclick = function () {
-    parent.postMessage({ pluginMessage: { type: 'cancel' } }, '*');
-  };
-
-  onmessage = function (event) {
+  window.onmessage = function (event) {
     var msg = event.data.pluginMessage;
     if (!msg) return;
-    run.disabled = false;
+    if (msg.type === 'screens') {
+      screens = msg.screens || [];
+      groupOrder = msg.groups || [];
+      $('pickAll').textContent = 'All ' + screens.length;
+      renderScreens();
+      return;
+    }
+    busy = false;
     if (msg.type === 'done') {
-      status.className = 'status';
-      status.textContent = 'Done — ' + msg.count + ' wireframes drawn.';
+      refresh();
+      say('Done — ' + msg.count + ' boards drawn.', 'ok');
     } else if (msg.type === 'error') {
-      status.className = 'status error';
-      status.textContent = msg.message;
+      refresh();
+      say(msg.message, 'error');
     }
   };
+
+  show(0);
+  parent.postMessage({ pluginMessage: { type: 'ready' } }, '*');
+  setTimeout(function () {
+    if (!screens.length) say('Could not load the screen list. Close and reopen the plugin.', 'error');
+  }, 3000);
+})();
 </script>

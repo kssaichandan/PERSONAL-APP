@@ -127,6 +127,7 @@ platform files in one step.
 ├── integration_test/         End-to-end critical flows
 ├── android/                  Android platform project
 ├── assets/                   App and adaptive launcher icons
+├── website/                  Offline web version (HTML, CSS, JS) — see website/README.md
 │
 ├── docs/                     Everything that is not source — see docs/README.md
 │   ├── case-studies/           Long-form write-ups (HTML + PDF)
@@ -137,7 +138,7 @@ platform files in one step.
 └── tools/                    Developer tooling, not shipped in the app
     ├── figma-plugin/           Every app screen at low, medium and high fidelity
     ├── mobile-lofi-figma-plugin/  Low-fidelity wireframes of the mobile app
-    ├── website-figma-plugin/   Low-fidelity wireframes for a website version
+    ├── website-figma-plugin/   Every website page at low, medium and high fidelity
     └── setup-windows.ps1       One-shot Windows dev setup
 ```
 
@@ -169,9 +170,10 @@ templates, at any phone or tablet size, with optional greeked text and design
 notes. Screens reflow to the frame size instead of clipping.
 
 **[`website-figma-plugin/`](tools/website-figma-plugin/README.md) — the website,
-low fidelity.** Draws greyscale wireframes for a desktop web version of the same
-six sections, with a wireframe key and numbered annotations explaining how each
-mobile pattern translates to web.
+at low, medium and high fidelity.** Redraws all 37 desktop pages and dialogs
+of the real website in [`website/`](website/README.md) (1440 × 900), using the
+site's own icons, colours and spacing. It has the same step-by-step panel and
+Low / Medium / High progression as the app plugin, with High in light or dark.
 
 ---
 

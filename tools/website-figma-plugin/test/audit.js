@@ -11,13 +11,13 @@ vm.createContext(sandbox);
 vm.runInContext(code, sandbox, { filename: 'code.js' });
 
 (async () => {
-  await sandbox.generate({ viewport: 'Desktop' });
+  await sandbox.generate({ seed: '#2196F3', mode: 'light' });
 
-  const screens = figma.currentPage.children.filter((n) => n.type === 'FRAME' && /^[0-9]\./.test(n.name));
+  const screens = figma.currentPage.children.filter((n) => n.type === 'FRAME' && n.name.includes(' / '));
 
-  // Regions that intentionally exceed their frame (a long list inside a fixed
-  // viewport is a scrolling page, not a layout bug).
-  const SCROLLS_X = new Set([]);
+  // Rows that scroll horizontally in the app, so content wider than the
+  // viewport is the intended behaviour rather than an overflow bug.
+  const SCROLLS_X = new Set(['FilterChips', 'HabitStrip', 'Icons', 'QuillToolbar', 'Swatches', 'Seeds', 'Presets']);
   const findings = [];
 
   function walk(node, screenName, depth) {

@@ -1,146 +1,331 @@
 // =============================================================================
-// Legend, layout and entry point
+// Entry point
 // =============================================================================
 
-// A key for the wireframe vocabulary, so a reviewer who has not seen lo-fi
-// before is not guessing what a grey bar means.
-function buildLegend() {
-  var w = 520;
-  function row(sample, label, meaning) {
-    return Frame({
-      name: 'Key/' + label, w: w - 40, layout: 'H', gap: 16, align: 'CENTER', py: 10,
-      strokeBottom: GREY_200,
-      children: [
-        Frame({ name: 'Sample', w: 130, layout: 'H', align: 'CENTER', children: [sample] }),
-        Frame({
-          name: 'Meaning', layout: 'V', gap: 4,
-          children: [
-            Text(label, { style: 'body', weight: 600 }),
-            Text(meaning, { style: 'small', color: GREY_500, w: w - 210 }),
-          ],
-        }),
-      ],
-    });
-  }
+// One entry per board, in drawing order. The panel lists these so any single
+// screen can be picked, and a whole-group selection builds them in exactly the
+// order the plugin always has.
+var SCREENS = [];
 
-  var legend = Frame({
-    name: '0. Legend', w: w, layout: 'V', gap: 0, padding: 20, radius: R.card,
-    fill: WHITE, stroke: GREY_300,
-    children: [
-      Text('Wireframe key', { style: 'title' }),
-      Gap(6),
-      Text('Low fidelity on purpose. Greyscale only, no real copy, no icon set — ' +
-           'so review stays on structure, hierarchy and flow.',
-           { style: 'body', color: GREY_500, w: w - 40 }),
-      Gap(16),
-      row(CopyLines(120, 3, { h: 7, gap: 6 }), 'Copy block', 'Running text. Length is indicative, wording is not decided.'),
-      row(Bar(110, 14, { fill: GREY_300 }), 'Label bar', 'A single line: a title, a value, a field label.'),
-      row(ImageBox(90, 54), 'Media', 'Image, chart or avatar area. Crossed box is a placeholder.'),
-      row(IconBox(24), 'Icon slot', 'Space reserved for an icon; the glyph is a later decision.'),
-      row(Button('Action', { primary: true }), 'Primary action', 'One per region. Filled to carry the most weight.'),
-      row(Button('Action'), 'Secondary action', 'Outlined. Everything that is not the primary path.'),
-      row(Field(130, 'Input'), 'Input', 'Editable field. Placeholder shows intent, not final wording.'),
-      row(Toggle(true), 'Toggle', 'Binary setting. Filled track means on.'),
-      row(Segments(['A', 'B'], 0), 'Segmented control', 'Mutually exclusive views of the same content.'),
-      row(CalloutDot(1), 'Callout', 'Numbered note. Matches the annotation list beside each screen.'),
-    ],
-  });
-  return legend;
+function registerScreen(id, group, label, build) {
+  SCREENS.push({ id: id, group: group, label: label, build: build });
 }
 
-var GAP_X = 120;
-var GAP_Y = 160;
-var ANNOT_W = 320;
+// --- registry (drawing order) ------------------------------------------------------
+ONBOARDING_PAGES.forEach(function (page, i) {
+  registerScreen('onboarding-' + (i + 1), 'Onboarding', (i + 1) + '. ' + page.title, function () { buildOnboardingPage(i); });
+});
+registerScreen('notes-grid', 'Notes', 'Grid', buildNotesGrid);
+registerScreen('notes-list', 'Notes', 'List', buildNotesList);
+registerScreen('notes-empty', 'Notes', 'Empty', buildNotesEmpty);
+registerScreen('notes-editor', 'Notes', 'Editor panel', buildNoteEditor);
+registerScreen('notes-trash', 'Notes', 'Trash panel', buildNotesTrash);
+registerScreen('notes-selection', 'Notes', 'Selection', buildNotesSelection);
+registerScreen('notes-menu', 'Notes', 'Card menu', buildNotesCardMenu);
+registerScreen('notes-colour', 'Notes', 'Colour dialog', buildNoteColorDialog);
+registerScreen('notes-priority', 'Notes', 'Priority dialog', buildNotePriorityDialog);
+registerScreen('habits-today', 'Habits', 'Today', buildHabitsToday);
+registerScreen('habits-details', 'Habits', 'Details', buildHabitsDetails);
+registerScreen('habits-empty', 'Habits', 'Empty', buildHabitsEmpty);
+registerScreen('habits-editor', 'Habits', 'New habit dialog', buildHabitEditor);
+registerScreen('habits-reminder', 'Habits', 'Reminder dialog', buildHabitReminderDialog);
+registerScreen('habits-selection', 'Habits', 'Selection', buildHabitsSelection);
+registerScreen('calendar-month', 'Calendar', 'Month', buildCalendarMonth);
+registerScreen('calendar-week', 'Calendar', 'Week', buildCalendarWeek);
+registerScreen('calendar-day', 'Calendar', 'Day', buildCalendarDay);
+registerScreen('calendar-agenda', 'Calendar', 'Agenda', buildCalendarAgenda);
+registerScreen('calendar-agenda-empty', 'Calendar', 'Agenda empty', buildCalendarAgendaEmpty);
+registerScreen('calendar-editor', 'Calendar', 'Event editor', buildEventEditor);
+registerScreen('calculator-basic', 'Calculator', 'Basic', buildCalculatorBasic);
+registerScreen('calculator-scientific', 'Calculator', 'Scientific', buildCalculatorScientific);
+registerScreen('life-journey', 'Life', 'Journey', buildLifeJourney);
+registerScreen('life-setup', 'Life', 'Setup', buildLifeSetup);
+registerScreen('life-expectancy', 'Life', 'Expectancy dialog', buildLifeExpectancyDialog);
+registerScreen('settings-top', 'Settings', 'Page (top)', function () { buildSettings(0); });
+registerScreen('settings-bottom', 'Settings', 'Page (bottom)', function () { buildSettings(1); });
+registerScreen('settings-import', 'Settings', 'Import dialog', buildImportDialog);
+registerScreen('settings-clear', 'Settings', 'Clear data dialog', buildClearDataDialog);
+registerScreen('settings-confirm', 'Settings', 'Final confirmation', buildFinalConfirmDialog);
 
-function layoutBoards(schemeLabel) {
-  var title = Text('Personal App — website wireframes', { size: 46, weight: 700, color: INK });
-  title.name = 'Heading';
-  title.x = 0;
-  title.y = 0;
-
-  var subtitle = Text(schemeLabel, { size: 18, weight: 400, color: GREY_500 });
-  subtitle.name = 'Subheading';
-  subtitle.x = 0;
-  subtitle.y = 62;
-
-  var y = 140;
-
-  var legend = buildLegend();
-  legend.x = 0;
-  legend.y = y;
-  y += legend.height + GAP_Y;
-
-  BUILT.forEach(function (entry) {
-    entry.frame.x = 0;
-    entry.frame.y = y;
-
-    var label = Text(entry.name, { size: 22, weight: 700, color: INK });
-    label.name = 'Label / ' + entry.name;
-    label.x = 0;
-    label.y = y - 40;
-
-    if (SHOW_ANNOTATIONS && entry.notes.length) {
-      var list = AnnotationList(entry.notes, ANNOT_W);
-      list.name = 'Annotations / ' + entry.name;
-      list.x = entry.frame.width + GAP_X;
-      list.y = y;
-
-      var heading = Text('Notes', { size: 14, weight: 700, color: GREY_700 });
-      heading.name = 'Annotations heading';
-      heading.x = entry.frame.width + GAP_X;
-      heading.y = y - 28;
-    }
-
-    y += entry.frame.height + GAP_Y;
+// Builds every selected screen, in registry order, into BUILT.
+function buildScreens(selected, schemes) {
+  SCREENS.forEach(function (screen) {
+    if (!selected[screen.id]) return;
+    setGroup(screen.group);
+    setScreen(screen.id);
+    screen.build(schemes);
   });
+  setScreen(null);
+}
 
-  return y;
+// `screens` (ids) wins; otherwise `groups`; otherwise everything.
+function resolveSelection(msg) {
+  var selected = {};
+  var count = 0;
+  if (msg.screens && msg.screens.length) {
+    SCREENS.forEach(function (screen) {
+      if (msg.screens.indexOf(screen.id) !== -1) { selected[screen.id] = true; count++; }
+    });
+  } else {
+    var groups = (msg.groups && msg.groups.length) ? msg.groups : GROUP_ORDER.slice();
+    SCREENS.forEach(function (screen) {
+      if (groups.indexOf(screen.group) !== -1) { selected[screen.id] = true; count++; }
+    });
+  }
+  return { selected: selected, count: count };
+}
+
+var GROUP_ORDER = ['Onboarding', 'Notes', 'Habits', 'Calendar', 'Calculator', 'Life', 'Settings'];
+
+// --- canvas layout --------------------------------------------------------------
+// Figma draws every top-level frame's name just above its top edge, at a fixed
+// on-screen size, so the band directly above a board grows taller the further
+// you zoom out. Nothing of ours may sit there: labels live in a left gutter
+// (stacked) or below the boards (side by side), and boards are spaced so the
+// name band stays clear down to 10% zoom.
+var NAME_BAND = 160;          // Figma's frame-name band at 10% zoom, in canvas px
+var FRAME_GAP = 64;           // between boards in a row
+var ROW_GAP = NAME_BAND + 40; // between rows: keeps the next row's names clear
+var BAND_GAP = 360;           // between features
+var GUTTER = 900;             // left margin that holds the labels
+var HEAD_GAP = 120;           // heading to first band
+
+// Label sizes, in canvas px. Boards are usually viewed at 15-30% zoom, so
+// these read at roughly 10-30 on-screen px, like Figma's own frame names.
+var HEADING_SIZE = 120;
+var GROUP_SIZE = 88;
+var ROW_SIZE = 52;
+var CAPTION_SIZE = 52;
+var LEVEL_SIZE = 44;
+var RUN_GAP = 400;            // between a new run and whatever is already on the page
+
+function buildFidelityRow(label, short, level, seed, isDark, selected, schemes) {
+  BUILT = [];
+  IS_DARK = isDark;
+  SCHEMES = schemes;
+  S = buildScheme(seed, isDark);
+  buildScreens(selected, schemes);
+  var entries = BUILT.slice();
+  entries.forEach(function (entry) {
+    applyFidelity(entry.frame, level);
+    entry.frame.name = entry.frame.name + ' · ' + short;
+  });
+  return { label: label, short: short, entries: entries };
+}
+
+function canvasLabel(text, x, y, size, weight, ink, name) {
+  var t = Text(text, { size: size, weight: weight, tracking: size >= 28 ? -0.5 : 0, color: ink, line: Math.round(size * 1.2) });
+  t.name = 'Label / ' + (name || text);
+  t.x = x;
+  t.y = y;
+  return t;
+}
+
+// Stacked: one row per level inside each feature band. The level of a row is
+// written in the left gutter, level with the row, so a screen's versions form
+// a column and nothing is printed above a board.
+function layoutStacked(rows, heading, ink) {
+  canvasLabel(heading, -GUTTER, 0, HEADING_SIZE, 800, ink, 'Heading / ' + heading);
+  var y = HEADING_SIZE * 1.3 + HEAD_GAP + NAME_BAND;
+
+  GROUP_ORDER.forEach(function (group) {
+    var present = rows.filter(function (row) {
+      return row.entries.some(function (e) { return e.group === group; });
+    });
+    if (!present.length) return;
+
+    canvasLabel(group, -GUTTER, y, GROUP_SIZE, 800, ink, group);
+    present.forEach(function (row, i) {
+      canvasLabel(row.label, -GUTTER, y + (i === 0 ? GROUP_SIZE * 1.4 : 0), ROW_SIZE, 600, ink, group + ' / ' + row.label);
+      var x = 0;
+      var tallest = 0;
+      row.entries.forEach(function (entry) {
+        if (entry.group !== group) return;
+        entry.frame.x = x;
+        entry.frame.y = y;
+        x += entry.frame.width + FRAME_GAP;
+        if (entry.frame.height > tallest) tallest = entry.frame.height;
+      });
+      y += tallest + ROW_GAP;
+    });
+    y += BAND_GAP - ROW_GAP;
+  });
+}
+
+// Side by side: each screen's levels sit next to each other on a shared panel.
+// The screen's name heads the panel, a full name band above the boards, and
+// each level's name is written underneath its board.
+var SET_PAD = 40;
+var SET_GAP = 120;
+var LEVEL_GAP = 48;
+var SET_TITLE_H = 72;
+var LEVEL_CAPTION_GAP = 24;
+var LEVEL_CAPTION_H = 60;
+
+function layoutSideBySide(rows, heading, ink) {
+  canvasLabel(heading, 0, 0, HEADING_SIZE, 800, ink, 'Heading / ' + heading);
+  var y = HEADING_SIZE * 1.3 + HEAD_GAP;
+
+  GROUP_ORDER.forEach(function (group) {
+    var screens = SCREENS.filter(function (screen) {
+      return screen.group === group && rows.some(function (row) {
+        return row.entries.some(function (e) { return e.screen === screen.id; });
+      });
+    });
+    if (!screens.length) return;
+
+    canvasLabel(group, 0, y, GROUP_SIZE, 800, ink, group);
+    y += GROUP_SIZE * 1.5;
+
+    var x = 0;
+    var tallestSet = 0;
+    screens.forEach(function (screen) {
+      var setX = x;
+      var innerX = setX + SET_PAD;
+      var boardsY = y + SET_PAD + SET_TITLE_H + NAME_BAND;
+      var tallest = 0;
+      var placed = [];
+
+      canvasLabel(group + ' / ' + screen.label, innerX, y + SET_PAD, CAPTION_SIZE, 700, ink, group + ' / ' + screen.label);
+
+      rows.forEach(function (row) {
+        var entry = null;
+        for (var i = 0; i < row.entries.length; i++) {
+          if (row.entries[i].screen === screen.id) { entry = row.entries[i]; break; }
+        }
+        if (!entry) return;
+        entry.frame.x = innerX;
+        entry.frame.y = boardsY;
+        placed.push({ x: innerX, row: row });
+        innerX += entry.frame.width + LEVEL_GAP;
+        if (entry.frame.height > tallest) tallest = entry.frame.height;
+      });
+      placed.forEach(function (p) {
+        canvasLabel(p.row.short, p.x, boardsY + tallest + LEVEL_CAPTION_GAP, LEVEL_SIZE, 700, ink,
+          group + ' / ' + screen.label + ' / ' + p.row.short);
+      });
+
+      var setW = innerX - LEVEL_GAP + SET_PAD - setX;
+      var setH = SET_PAD + SET_TITLE_H + NAME_BAND + tallest + LEVEL_CAPTION_GAP + LEVEL_CAPTION_H + SET_PAD;
+      // A soft panel behind each set, kept underneath everything on the page.
+      var panel = Rect({ name: 'Set / ' + group + ' / ' + screen.label, w: setW, h: setH, radius: 32, fill: ink, fillOpacity: 0.07 });
+      figma.currentPage.insertChild(0, panel);
+      panel.x = setX;
+      panel.y = y;
+
+      x = setX + setW + SET_GAP;
+      if (setH > tallestSet) tallestSet = setH;
+    });
+    y += tallestSet + BAND_GAP;
+  });
+}
+
+function generateFidelities(seed, selected, mode, levels, layout, schemes) {
+  var rows = [];
+  // Wireframes are drawn on the light scheme: a greyscale dark-mode wireframe
+  // says nothing a light one does not. The theme choice applies to High.
+  var both = mode === 'both';
+  if (levels.indexOf('low') !== -1) rows.push(buildFidelityRow('Low fidelity', 'Low', 'low', seed, false, selected, schemes));
+  if (levels.indexOf('medium') !== -1) rows.push(buildFidelityRow('Medium fidelity', 'Medium', 'medium', seed, false, selected, schemes));
+  if (levels.indexOf('high') !== -1) {
+    if (mode === 'light' || both) {
+      rows.push(buildFidelityRow(both ? 'High fidelity · light' : 'High fidelity', both ? 'High · light' : 'High', 'high', seed, false, selected, schemes));
+    }
+    if (mode === 'dark' || both) {
+      rows.push(buildFidelityRow(both ? 'High fidelity · dark' : 'High fidelity', both ? 'High · dark' : 'High', 'high', seed, true, selected, schemes));
+    }
+  }
+  var heading = levels.map(function (l) { return FIDELITY_SUFFIX[l]; }).join(' · ') + ' fidelity';
+  if (layout === 'side' && rows.length > 1) layoutSideBySide(rows, heading, schemes.ink);
+  else layoutStacked(rows, heading, schemes.ink);
+  var total = 0;
+  rows.forEach(function (row) { total += row.entries.length; });
+  return total;
 }
 
 function generate(msg) {
-  var viewportName = msg.viewport || 'Desktop';
-  VW = VIEWPORTS[viewportName] || VIEWPORTS.Desktop;
-  SHOW_ANNOTATIONS = msg.annotations !== false;
+  var seed = msg.seed || '#2196F3';
+  var mode = msg.mode || 'light';
+  var layout = msg.layout === 'side' ? 'side' : 'stacked';
+  var selection = resolveSelection(msg);
+  if (!selection.count) return Promise.reject(new Error('Pick at least one screen.'));
+  var selected = selection.selected;
+  var levels = (msg.fidelities && msg.fidelities.length)
+    ? msg.fidelities.filter(function (l) { return FIDELITY_LEVELS.indexOf(l) !== -1; })
+    : ['high'];
+  if (!levels.length) levels = ['high'];
 
-  var builders = {
-    Notes: screenNotes,
-    Habits: screenHabits,
-    Calendar: screenCalendar,
-    Calculator: screenCalculator,
-    Life: screenLife,
-    Settings: screenSettings,
+  // The Settings theme previews need both schemes regardless of which mode is
+  // being drawn, and the labels need a colour that reads on the canvas.
+  var schemes = {
+    light: buildScheme(seed, false),
+    dark: buildScheme(seed, true),
+    ink: '#6B7280',
   };
-  var order = ['Notes', 'Habits', 'Calendar', 'Calculator', 'Life', 'Settings'];
-  var wanted = (msg.screens && msg.screens.length) ? msg.screens : order;
 
   return resolveFonts().then(function () {
-    BUILT = [];
-    figma.currentPage.name = 'Website wireframes — ' + viewportName;
+    var page = figma.currentPage;
+    page.name = 'Personal App Website — ' + seed;
 
-    order.forEach(function (key) {
-      if (wanted.indexOf(key) === -1) return;
-      builders[key]();
+    // Remember what was already on the page, so this run can be moved clear of
+    // it afterwards instead of being drawn on top of an earlier run.
+    var existing = {};
+    var rightEdge = null;
+    page.children.forEach(function (n) {
+      existing[n.id] = true;
+      var r = n.x + n.width;
+      if (rightEdge === null || r > rightEdge) rightEdge = r;
     });
 
-    layoutBoards(viewportName + ' · ' + VW.w + ' × ' + VW.h + ' · low fidelity');
+    var total = generateFidelities(seed, selected, mode, levels, layout, schemes);
 
-    var frames = figma.currentPage.children.filter(function (n) { return n.type === 'FRAME'; });
-    if (frames.length) figma.viewport.scrollAndZoomIntoView(frames);
-
-    return BUILT.length;
+    var added = page.children.filter(function (n) { return !existing[n.id]; });
+    if (rightEdge !== null && added.length) {
+      // Shift by the run's own left edge too: stacked runs keep their labels
+      // in a gutter at negative x, which must also clear the earlier run.
+      var leftEdge = Math.min.apply(null, added.map(function (n) { return n.x; }));
+      var dx = rightEdge + RUN_GAP - leftEdge;
+      added.forEach(function (n) { n.x += dx; });
+    }
+    var boards = added.filter(function (n) { return n.type === 'FRAME'; });
+    if (boards.length) figma.viewport.scrollAndZoomIntoView(boards);
+    return total;
   });
 }
 
-figma.showUI(__html__, { width: 340, height: 520, themeColors: true });
+figma.showUI(__html__, { width: 340, height: 660, themeColors: true });
 
 figma.ui.onmessage = function (msg) {
-  if (msg.type === 'cancel') { figma.closePlugin(); return; }
+  if (msg.type === 'cancel') {
+    figma.closePlugin();
+    return;
+  }
+  if (msg.type === 'ready') {
+    // The panel asks for the screen list once it has loaded, so the list it
+    // shows always matches what this build can draw.
+    figma.ui.postMessage({
+      type: 'screens',
+      groups: GROUP_ORDER,
+      screens: SCREENS.map(function (s) { return { id: s.id, group: s.group, label: s.label }; }),
+    });
+    return;
+  }
   if (msg.type !== 'generate') return;
+
+  // If a run fails part-way, remove everything it added, so a failure never
+  // leaves half-built boards on the canvas.
+  var before = {};
+  figma.currentPage.children.forEach(function (n) { before[n.id] = true; });
 
   generate(msg).then(function (count) {
     figma.ui.postMessage({ type: 'done', count: count });
-    figma.notify('Drew ' + count + ' website wireframes.');
+    figma.notify('Drew ' + count + ' website boards from Personal App.');
   }).catch(function (error) {
+    figma.currentPage.children.slice().forEach(function (n) {
+      if (!before[n.id]) {
+        try { n.remove(); } catch (e) { /* already gone */ }
+      }
+    });
     var message = (error && error.message) ? error.message : String(error);
     figma.ui.postMessage({ type: 'error', message: message });
     figma.notify('Could not generate: ' + message, { error: true });

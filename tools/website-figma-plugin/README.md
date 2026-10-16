@@ -1,122 +1,140 @@
-# Personal App — Website Wireframes
+# Personal App — Website (Low · Medium · High)
 
-A Figma plugin that draws **low-fidelity wireframes for the website version** of
-Personal App: the same six areas the mobile app has — Notes, Habits, Calendar,
-Calculator, Life and Settings — re-laid for a desktop viewport.
+A Figma plugin that redraws **every page of the Personal App website**
+([`website/`](../../website/README.md)) as native, editable Figma frames:
+Onboarding, Notes, Habits, Calendar, Calculator, Life Journey and Settings.
+That is 37 desktop boards in total, including empty states, side panels,
+menus and dialogs.
 
-Seven boards: a wireframe key plus one page per section, each with a numbered
-annotation column explaining the layout decisions.
+Every board can be drawn at **low, medium and high fidelity**. The levels
+share exactly the same layout, because Medium and Low are derived from the
+finished High board instead of being drawn separately. High is drawn in
+light, dark or both.
 
-> This is the **lo-fi** plugin. Its sibling, [`../figma-plugin/`](../figma-plugin/README.md),
-> draws the **mobile app** screens at low, medium and high fidelity, with real
-> Material 3 colour at high.
+The boards copy the real site: the same icons (the glyph data is read from
+`website/js/icons.js` at build time), the same Material 3 colours (generated
+from the accent colour exactly as the site does), and the same sizes, radii
+and spacing as `website/css/app.css`. Nothing is an image; every board is
+frames, Auto Layout, vectors and text you can edit.
+
+> Sibling plugins: [`../figma-plugin/`](../figma-plugin/README.md) draws the
+> **mobile app** at low, medium and high fidelity with the same panel and
+> engine. [`../mobile-lofi-figma-plugin/`](../mobile-lofi-figma-plugin/README.md)
+> is a low-fidelity-only sketching tool for the mobile app.
 
 ---
 
 ## Install it
 
-Figma desktop app only — plugin development is not available in the browser.
+You need the Figma **desktop app**; plugin development isn't available in the browser.
 
-1. **Get the files.** Clone the repo, or download it as a ZIP from GitHub and
+1. **Get the files.** Clone the repo, or download it from GitHub as a ZIP and
    unzip it. You need the `tools/website-figma-plugin/` folder.
 2. Open the **Figma desktop app** and open (or create) any file.
 3. Menu → **Plugins → Development → Import plugin from manifest…**
 4. Choose **`tools/website-figma-plugin/manifest.json`**.
-5. It now appears under **Plugins → Development → Personal App — Website
-   Wireframes**.
+5. The plugin appears under **Plugins → Development → Personal App — Website
+   (Low · Medium · High)**.
 
-> Pick `manifest.json`, not `code.js`.
+> Choose `manifest.json`, not `code.js`. If you imported the earlier
+> low-fidelity version of this plugin, re-import the manifest from the new
+> download. If Figma then lists two entries, remove the old one under
+> Plugins → Development → Manage plugins in development.
 
 ## Use it
 
-| Control | What it does |
-| --- | --- |
-| **Viewport** | Desktop 1440×1024, Laptop 1280×900, or Tablet 1024×820. Layout reflows — the calendar grid, note columns and metric tiles all resize against the chosen width. |
-| **Screens** | Which of the six to draw. |
-| **Numbered annotations** | Adds a notes column beside each board explaining why the layout is what it is. Turn it off for a clean deck. |
+The panel walks you through four short steps. You can go **Back** at any
+point, or click a finished step at the top to jump to it.
 
-Press **Draw wireframes**. Boards stack vertically with the key at the top, and
-the viewport zooms to fit.
+| Step | It asks | Options |
+| --- | --- | --- |
+| **1 · Screens** | Which screens should I create? | Tick whole sections, or press **Choose** on a section to pick single boards. Shortcuts: **All 37**, **Main 6** (one page per sidebar section), **None**. |
+| **2 · Fidelity** | Which fidelity should I create? | **Low**, **Medium**, **High**, in any combination. |
+| **3 · Layout** | How should I lay them out? | **Side by side** (each screen's levels next to each other) or **Stacked** (one row per level). With High: the accent colour and the theme (Light / Dark / Both). |
+| **4 · Create** | A summary with the exact number of boards | **Create N boards** draws them. |
+
+Low and Medium are always drawn in light greyscale, because a greyscale dark
+wireframe shows nothing a light one doesn't. Running the plugin again places
+the new set to the right of what's already on the page, never on top of it.
+
+### The three levels
+
+| Level | Looks like |
+| --- | --- |
+| **Low** | A five-step grey ramp, square-ish corners, icons as placeholder dots, and body copy as grey lines. Titles, labels, numbers and button text stay readable. |
+| **Medium** | Greyscale and flat, with the real text, icons, type sizes and spacing. Every colour becomes the grey with the same luminance, so contrast is preserved. |
+| **High** | The finished website in full colour, in light or dark. |
 
 ---
 
-## Why it looks like this
+## What you get
 
-Low fidelity is a deliberate constraint, not an unfinished state. The moment a
-wireframe carries brand colour and real copy, reviews drift onto the colour and
-the wording. Everything here is greyscale with placeholder bars so the
-conversation stays on **structure, hierarchy and flow**.
+Every board is **1440 × 900**: the desktop layout with the sidebar.
 
-The vocabulary, also drawn on the key board:
-
-| Element | Means |
+| Section | Boards |
 | --- | --- |
-| Stack of grey bars | Running copy. Length is indicative; wording is undecided. |
-| Single bar | One line — a title, a value, a field label. |
-| Crossed box | Image, chart or media area. |
-| Small square | Icon slot; the glyph is a later decision. |
-| Filled button | The primary action. One per region. |
-| Outlined button | Everything that is not the primary path. |
-| Filled toggle track | Setting is on. |
+| **Onboarding** | All 6 tour pages, shown as the dialog over the first-run page |
+| **Notes** | Grid, List, Empty, Editor panel (rich-text toolbar, checklist, reminder bar), Trash panel, Selection, Card menu, Colour dialog, Priority dialog |
+| **Habits** | Today (progress ring, checklist, "This week" grid), Details (week strip, monthly calendar, streaks), Empty (quick suggestions), New habit dialog, Reminder dialog, Selection |
+| **Calendar** | Month (with the day panel), Week, Day (hourly timeline), Agenda, Agenda empty, Event editor |
+| **Calculator** | Basic and Scientific keypads, each with the history panel |
+| **Life** | Journey (time lived, progress meter, remaining time, milestones, live metrics), Setup, Expectancy dialog |
+| **Settings** | The page in two boards (top and scrolled bottom), plus the Import, Clear-data and Final-confirmation dialogs |
 
-Real words appear only where the word *is* the decision: navigation labels,
-button labels, column headers, view-mode names.
+The sample data is the set the website was tested with (four notes, four
+habits, five events in October 2026), so the boards line up with screenshots
+of the real site.
 
-## What changes from mobile to web
+## Not included
 
-The interesting work is the translation, and each board's annotations spell out
-its own case. The recurring moves:
-
-- **Six bottom tabs become a persistent left rail.** Horizontal space is cheap
-  on desktop and vertical space is not.
-- **The floating action button disappears.** It has no web convention; primary
-  actions move to the top bar.
-- **Bottom sheets become side rails.** The calendar's day detail and the
-  calculator's history are permanently visible instead of modal.
-- **Detail screens collapse into rows.** A habit's weekly strip is inline per
-  row on web, rather than behind a separate mobile detail view.
-- **Search is promoted.** A persistent top-bar field, not an icon that expands.
-- **Settings gains sub-navigation.** Six sections is too long as one web column.
+- **Tablet and phone layouts.** The website switches to a navigation rail
+  below 1100 px and a bottom bar below 700 px. These boards cover the desktop
+  layout only.
+- **Hover and focus states**, except where a board is specifically about one
+  (the open card menu, the focused field in a dialog).
+- **Real font.** The site uses each visitor's system font. Figma draws it in
+  Inter (falling back to Roboto), so text widths can differ by a few pixels
+  from what a particular browser shows.
 
 ---
 
 ## Working on it
 
-Sources live in `src/` and are concatenated into `code.js` — Figma plugins get
-no module loader, so the split is for readability only.
+Sources live in `src/`. `build.js` concatenates them into `code.js`, together
+with the icon data from `website/js/icons.js`. Figma plugins get no module
+loader, so the split is only for readability.
 
 ```bash
 cd tools/website-figma-plugin
-node build.js        # rebuild code.js from src/*.js
-npm test             # build, then run every builder against a stubbed Figma API
-node test/audit.js   # report any content overflowing its frame
+node build.js          # rebuild code.js
+npm test               # build, then every check below
+node test/audit.js     # report content wider than its frame
+node test/render.js out Notes high light   # draw boards to SVG for a visual check
 ```
 
-**Always run `node build.js` after editing `src/`** — Figma loads `code.js`, and
-an un-rebuilt change will not appear.
+**Run `node build.js` after editing `src/` or the website's icons.** Figma
+loads `code.js`, so a change that hasn't been rebuilt won't appear.
 
 | File | Role |
 | --- | --- |
-| `src/00-tokens.js` | Greyscale ramp, viewports, 8px grid, type ramp |
-| `src/10-helpers.js` | `Frame` / `Text` / `Rect` / `Circle` / `Line` wrappers |
-| `src/20-primitives.js` | The wireframe vocabulary — copy blocks, buttons, toggles, callouts |
-| `src/30-chrome.js` | Browser bar, sidebar, top bar, page scaffold |
-| `src/40-screens.js` | The six screens and their annotations |
-| `src/90-main.js` | Legend, board layout, entry point |
+| `src/00-m3.js` | Material 3 scheme from an accent colour (CAM16 / HCT, same as the site) |
+| `src/10-tokens.js` | Board size, sidebar width, gutter, radii, category and priority colours |
+| `src/20-helpers.js` | `Frame` / `Text` / `Rect` / `Circle` wrappers, colour mixing |
+| `src/30-icons.js` | Draws the site's Material Symbols glyphs |
+| `src/40-web.js` | Sidebar, page header, buttons, chips, cards, dialogs, panels, menus |
+| `src/50-56-*.js` | One file per section |
+| `src/80-fidelity.js` | Derives Medium and Low from a finished High board (shared with `../figma-plugin`) |
+| `src/90-main.js` | Screen registry, canvas layout, entry point |
 
-`test/figma-stub.js` stands in for the Figma scene API and validates what the
-real one validates — colour ranges, enum values, fonts loaded before use,
-minimum node sizes, and that a `LINE` is stroke-only and zero-height.
-`test/run.js` covers all three viewports and partial screen selections;
-`test/audit.js` walks the output and reports content exceeding its frame. Both
-are currently clean.
+The tests run the plugin headlessly against stand-ins for the Figma API:
 
-## Known limits
-
-- **Single state per board.** No hover, focus, loading, empty or error states.
-- **Static content.** Row and card counts are fixed; these are layout studies,
-  not data-driven comps.
-- **Desktop only.** The three presets are all wide. A genuine mobile-web
-  breakpoint would be a different set of boards, not a narrower one of these.
-- **Not a component library.** Boards are plain frames. If you want the shared
-  chrome as a real Figma component, promote it by hand after generating.
+- `test/run.js` draws every board for several accent colours and themes.
+- `test/fidelity.js` checks that Low and Medium keep High's layout to the
+  pixel, use only greys, and greek only body text.
+- `test/selection.js` checks the panel's choices, the canvas layout, and that
+  labels never collide with boards.
+- `test/overflow.js` uses `test/layout-mock.js`, which wraps text, to check
+  that nothing spills out of its box.
+- `test/render.js` draws boards to SVG from that same layout model, which is
+  how the boards were compared side by side with screenshots of the real
+  website. It's an approximation of Figma, not Figma itself.

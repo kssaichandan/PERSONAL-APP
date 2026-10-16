@@ -6,11 +6,14 @@ const VALID_PRIMARY = ['MIN', 'MAX', 'CENTER', 'SPACE_BETWEEN'];
 const VALID_COUNTER = ['MIN', 'MAX', 'CENTER', 'BASELINE'];
 const VALID_AUTORESIZE = ['NONE', 'WIDTH_AND_HEIGHT', 'HEIGHT', 'TRUNCATE'];
 const VALID_ALIGN_H = ['LEFT', 'CENTER', 'RIGHT', 'JUSTIFIED'];
+const VALID_SIZING = ['FIXED', 'AUTO'];
+const VALID_STROKE_ALIGN = ['CENTER', 'INSIDE', 'OUTSIDE'];
+const VALID_WRAP = ['NO_WRAP', 'WRAP'];
 
 const LOADED_FONTS = new Set();
 const AVAILABLE = {
   Roboto: ['Regular', 'Medium', 'Bold', 'Black'],
-  Inter: ['Regular', 'Medium', 'Semi Bold', 'Bold', 'Black'],
+  Inter: ['Regular', 'Medium', 'Semi Bold', 'Bold', 'Extra Bold', 'Black'],
 };
 
 let idCounter = 0;
@@ -90,6 +93,28 @@ class Node {
     if (this.layoutMode && this.layoutMode !== 'NONE') this._reflow();
   }
 
+  insertChild(index, child) {
+    if (!child) throw new Error(`${this.name}: insertChild(null)`);
+    if (typeof index !== 'number' || index < 0 || index > this.children.length) {
+      throw new Error(`${this.name}: insertChild index ${index} out of range 0..${this.children.length}`);
+    }
+    if (child.parent) child.parent.children = child.parent.children.filter((c) => c !== child);
+    child.parent = this;
+    this.children.splice(index, 0, child);
+    if (this.layoutMode && this.layoutMode !== 'NONE') this._reflow();
+  }
+
+  remove() {
+    if (this.removed) throw new Error(`${this.name}: removed twice`);
+    const parent = this.parent;
+    if (parent) {
+      parent.children = parent.children.filter((c) => c !== this);
+      if (parent.layoutMode && parent.layoutMode !== 'NONE') parent._reflow();
+    }
+    this.parent = null;
+    this.removed = true;
+  }
+
   resize(w, h) {
     if (typeof w !== 'number' || typeof h !== 'number' || Number.isNaN(w) || Number.isNaN(h)) {
       throw new Error(`${this.name}: resize(${w}, ${h}) is not numeric`);
@@ -144,7 +169,10 @@ class Node {
     }
   }
 
-  set layoutWrap(v) { this._layoutWrap = v; }
+  set layoutWrap(v) {
+    if (!VALID_WRAP.includes(v)) throw new Error(`${this.name}: bad layoutWrap "${v}"`);
+    this._layoutWrap = v;
+  }
   get layoutWrap() { return this._layoutWrap; }
 
   set layoutPositioning(v) {
@@ -192,25 +220,6 @@ class Node {
     this._layoutGrow = v;
   }
   get layoutGrow() { return this._layoutGrow; }
-
-  set dashPattern(v) {
-    if (!Array.isArray(v) || v.some((n) => typeof n !== 'number')) throw new Error('bad dashPattern');
-    this._dashPattern = v;
-  }
-  get dashPattern() { return this._dashPattern; }
-
-  set rotation(v) {
-    if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`${this.name}: bad rotation ${v}`);
-    this._rotation = v;
-  }
-  get rotation() { return this._rotation; }
-
-  set strokeTopWeight(v) { this._strokeTopWeight = v; }
-  get strokeTopWeight() { return this._strokeTopWeight; }
-  set strokeBottomWeight(v) { this._strokeBottomWeight = v; }
-  get strokeBottomWeight() { return this._strokeBottomWeight; }
-  set strokeLeftWeight(v) { this._strokeLeftWeight = v; }
-  get strokeLeftWeight() { return this._strokeLeftWeight; }
 
   set arcData(v) {
     if (!v || typeof v.startingAngle !== 'number' || typeof v.endingAngle !== 'number') {
@@ -285,33 +294,6 @@ class TextNode extends Node {
   }
 }
 
-class LineNode extends Node {
-  constructor() { super('LINE'); this.height = 0; }
-  set fills(v) {
-    if (Array.isArray(v) && v.length) throw new Error(`${this.name}: a LINE has no fills, only strokes`);
-    this._fills = [];
-  }
-  get fills() { return this._fills; }
-  resize(w, h) {
-    if (h !== 0) throw new Error(`${this.name}: a LINE must be resized to height 0, got ${h}`);
-    if (typeof w !== 'number' || Number.isNaN(w) || w < 0.01) {
-      throw new Error(`${this.name}: bad line length ${w}`);
-    }
-    this.width = w;
-    this.height = 0;
-  }
-  set dashPattern(v) {
-    if (!Array.isArray(v) || v.some((n) => typeof n !== 'number')) throw new Error('bad dashPattern');
-    this._dashPattern = v;
-  }
-  get dashPattern() { return this._dashPattern; }
-  set rotation(v) {
-    if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`${this.name}: bad rotation ${v}`);
-    this._rotation = v;
-  }
-  get rotation() { return this._rotation; }
-}
-
 class FrameNode extends Node {
   constructor() {
     super('FRAME');
@@ -319,6 +301,22 @@ class FrameNode extends Node {
     this.cornerRadius = 0;
   }
 }
+
+// Remaining enum-typed properties, validated the way the real API does.
+function guardEnum(proto, name, valid) {
+  const slot = '_' + name;
+  Object.defineProperty(proto, name, {
+    configurable: true,
+    get() { return this[slot]; },
+    set(v) {
+      if (!valid.includes(v)) throw new Error(`${this.name}: bad ${name} "${v}"`);
+      this[slot] = v;
+    },
+  });
+}
+guardEnum(Node.prototype, 'strokeAlign', VALID_STROKE_ALIGN);
+guardEnum(Node.prototype, 'primaryAxisSizingMode', VALID_SIZING);
+guardEnum(Node.prototype, 'counterAxisSizingMode', VALID_SIZING);
 
 function makeFigma() {
   const page = new Node('PAGE');
@@ -331,7 +329,6 @@ function makeFigma() {
     createText() { const t = new TextNode(); page.appendChild(t); return t; },
     createRectangle() { const r = new Node('RECTANGLE'); page.appendChild(r); return r; },
     createEllipse() { const e = new Node('ELLIPSE'); page.appendChild(e); return e; },
-    createLine() { const l = new LineNode(); page.appendChild(l); return l; },
     createNodeFromSvg(svg) {
       if (typeof svg !== 'string' || svg.indexOf('<svg') !== 0) throw new Error('createNodeFromSvg needs an <svg> string');
       if (/undefined|NaN/.test(svg)) throw new Error(`SVG contains undefined/NaN: ${svg.slice(0, 140)}`);
@@ -339,7 +336,22 @@ function makeFigma() {
       const f = new FrameNode();
       f.type = 'FRAME';
       if (m) { f.width = parseFloat(m[1]); f.height = parseFloat(m[2]); }
+      f._svg = svg;
       page.appendChild(f);
+      // Real Figma imports the paths as VECTOR children carrying the SVG's
+      // stroke and fill colours. Mirror that so colour passes can be checked.
+      const stroke = svg.match(/stroke="(#[0-9a-fA-F]{6})"/);
+      const fill = svg.match(/fill="(#[0-9a-fA-F]{6})"/);
+      if (stroke || fill) {
+        const v = new Node('VECTOR');
+        v.name = 'Vector';
+        const paint = (hex) => ({ type: 'SOLID', color: {
+          r: parseInt(hex.slice(1, 3), 16) / 255, g: parseInt(hex.slice(3, 5), 16) / 255, b: parseInt(hex.slice(5, 7), 16) / 255 } });
+        if (stroke) v.strokes = [paint(stroke[1])];
+        if (fill) v.fills = [paint(fill[1])];
+        v.width = f.width; v.height = f.height;
+        f.appendChild(v);
+      }
       return f;
     },
     loadFontAsync(font) {
