@@ -34,6 +34,8 @@ as a single JSON file.
 - **Priority badges** — High 🔴, Medium 🟠, Low 🔵 — in both grid and list modes
 - **Swipe gestures** — right to pin, left to trash, with haptics
 - **Trash** with restore and a guarded empty-trash action
+- **Full-width title and a one-row toolbar** in the editor, with a live word
+  count and saving that never loses text on back or when the app is closed
 
 ### 🔥 Habits
 - **Animated progress gauge** with motivational micro-copy that tracks completion
@@ -47,12 +49,15 @@ as a single JSON file.
 - **Category colours** — Work 🔵, Personal 🟢, Urgent 🔴
 - **Agenda timeline** with connectors, duration badges and node markers
 - **Recurrence** — daily, weekly or monthly, with an optional end date
+- **Agenda shows what's next** — today onward, with every repeat listed
 
 ### 𝄠 Calculator
 - **Recursive-descent parser**, zero dependencies — correct operator precedence
 - **Answer always visible** — the display reserves a floor that grows with the
   system font scale, so the result never gets squeezed off small screens
 - **Equation retained** — after `=`, `7×8` stays above the answer
+- **Writes like paper** — `2π` and `3(4+1)` multiply; `CE` clears just the
+  number being typed, `C` clears everything
 - **Scientific drawer** — trig, log, roots and constants (`π`, `e`)
 - **Memory keys** and a tap-to-reuse history sheet
 

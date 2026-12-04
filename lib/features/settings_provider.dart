@@ -207,6 +207,22 @@ class SettingsProvider extends ChangeNotifier {
     }
   }
 
+  /// Drops every scheduled reminder and, if notifications are on, schedules
+  /// again from what is now in the database. Used after a backup is imported
+  /// or all data is cleared, so no reminder fires for a deleted item.
+  Future<void> resyncNotifications() async {
+    final notificationService = _notificationService;
+    if (notificationService == null) return;
+    try {
+      await notificationService.cancelAll();
+      if (_notificationsEnabled) {
+        await notificationService.rescheduleStoredNotifications();
+      }
+    } catch (e) {
+      debugLog('Failed to resync notifications: $e');
+    }
+  }
+
   Future<void> reload() async {
     await _loadSettings();
   }

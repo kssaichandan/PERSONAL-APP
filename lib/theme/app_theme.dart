@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTheme {
   AppTheme._();
@@ -9,6 +10,22 @@ class AppTheme {
   static const double inputRadius = 16.0;
   static const double chipRadius = 12.0;
   static const double snackBarRadius = 16.0;
+
+  /// Transparent status and navigation bars with icons that contrast with
+  /// the app surface, for the edge-to-edge layout set up in `main`.
+  static SystemUiOverlayStyle systemBarsFor(Brightness brightness) {
+    final iconBrightness =
+        brightness == Brightness.dark ? Brightness.light : Brightness.dark;
+    return SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: iconBrightness,
+      statusBarBrightness: brightness,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: iconBrightness,
+      systemNavigationBarContrastEnforced: false,
+    );
+  }
 
   static ThemeData lightTheme(Color seedColor) {
     final colorScheme = ColorScheme.fromSeed(
@@ -37,6 +54,7 @@ class AppTheme {
       ),
       appBarTheme: AppBarTheme(
         centerTitle: true,
+        systemOverlayStyle: systemBarsFor(Brightness.light),
         backgroundColor: colorScheme.surface,
         scrolledUnderElevation: 2.5,
         shadowColor: Colors.black.withValues(alpha: 0.08),
@@ -221,6 +239,7 @@ class AppTheme {
       ),
       appBarTheme: AppBarTheme(
         centerTitle: true,
+        systemOverlayStyle: systemBarsFor(Brightness.dark),
         backgroundColor: colorScheme.surface,
         scrolledUnderElevation: 2.5,
         shadowColor: Colors.black.withValues(alpha: 0.25),

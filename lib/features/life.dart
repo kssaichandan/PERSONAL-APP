@@ -7,22 +7,6 @@ import '../database.dart';
 import '../theme/app_theme.dart';
 import '../utils/snackbar_utils.dart';
 
-String _compact(num v) {
-  if (v >= 1000000000) {
-    final b = v / 1000000000;
-    return '${b.toStringAsFixed(b >= 10 ? 0 : 1)}B';
-  }
-  if (v >= 1000000) {
-    final m = v / 1000000;
-    return '${m.toStringAsFixed(m >= 10 ? 0 : 1)}M';
-  }
-  if (v >= 100000) {
-    final k = v / 1000;
-    return '${k.toStringAsFixed(k >= 10 ? 0 : 1)}K';
-  }
-  return NumberFormat('#,###').format(v);
-}
-
 class LifeProvider extends ChangeNotifier {
   DateTime? _dob;
   bool _loading = true;
@@ -188,10 +172,7 @@ class LifeScreen extends StatelessWidget {
 
     if (provider.dob == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: Text('Life Journey', style: theme.textTheme.titleLarge),
-          centerTitle: true,
-        ),
+        appBar: AppBar(title: const Text('Life Journey'), centerTitle: true),
         body: SafeArea(
           child: Container(
             decoration: BoxDecoration(
@@ -244,7 +225,7 @@ class LifeScreen extends StatelessWidget {
                           Semantics(
                             button: true,
                             label: 'Enter date of birth',
-                            child: ElevatedButton.icon(
+                            child: FilledButton.icon(
                               onPressed: () async {
                                 HapticFeedback.selectionClick();
                                 final picked = await showDatePicker(
@@ -253,12 +234,15 @@ class LifeScreen extends StatelessWidget {
                                       provider.dob ?? DateTime(2000, 1, 1),
                                   firstDate: DateTime(1900),
                                   lastDate: DateTime.now(),
+                                  // Birthdays are years back: open on the year grid, not a month.
+                                  initialDatePickerMode: DatePickerMode.year,
+                                  helpText: 'Select your date of birth',
                                 );
                                 if (picked != null && context.mounted) {
                                   await provider.saveDOB(picked, context);
                                 }
                               },
-                              style: ElevatedButton.styleFrom(
+                              style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
                                   vertical: 16,
                                 ),
@@ -341,7 +325,7 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: Text('Life Journey', style: theme.textTheme.titleLarge),
+        title: const Text('Life Journey'),
         actions: [
           IconButton(
             icon: const Icon(Icons.speed_rounded),
@@ -454,7 +438,10 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                               Flexible(
                                 child: Text(
                                   'TIME ELAPSED SINCE BIRTH',
-                                  maxLines: 1,
+                                  // Two lines rather than "TIME ELAPSED
+                                  // SINCE…" on narrow phones / large text.
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     letterSpacing: 1.2,
@@ -583,15 +570,40 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text(
-                            'Early years · Past halfway · Final stretch',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                            textAlign: TextAlign.center,
+                          // Scale ends instead of a fixed "Early years ·
+                          // Past halfway · Final stretch" line that never
+                          // changed with the bar.
+                          Row(
+                            children: [
+                              Text(
+                                'Birth',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  lifePercentage < 50
+                                      ? 'Early years'
+                                      : lifePercentage < 80
+                                      ? 'Past halfway'
+                                      : 'Final stretch',
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: progressColor,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Age ${widget.expectedYears}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
                           TextButton.icon(
                             onPressed: () {
@@ -745,7 +757,7 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                                 ? 2
                                 : constraints.maxWidth < 700
                                 ? 3
-                                : 5;
+                                : 6;
                         // Size the tiles to their content instead of a fixed
                         // 1.25 ratio, which left most of each card empty.
                         final textFactor = (MediaQuery.textScalerOf(
@@ -779,36 +791,34 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
                               icon: Icons.date_range_rounded,
                               color: theme.colorScheme.primary,
                             ),
+                            // Sixth tile, so the grid has no orphan cell in
+                            // either the 2- or 3-column layout.
+                            _MetricCard(
+                              title: 'Total Months',
+                              value: NumberFormat(
+                                '#,###',
+                              ).format(years * 12 + months),
+                              icon: Icons.calendar_month_rounded,
+                              color: theme.colorScheme.secondary,
+                            ),
                             _MetricCard(
                               title: 'Total Hours',
-                              value:
-                                  totalHours >= 100000
-                                      ? _compact(totalHours)
-                                      : NumberFormat(
-                                        '#,###',
-                                      ).format(totalHours),
+                              value: NumberFormat('#,###').format(totalHours),
                               icon: Icons.watch_later_rounded,
                               color: theme.colorScheme.secondary,
                             ),
                             _MetricCard(
                               title: 'Total Minutes',
-                              value:
-                                  totalMinutes >= 100000
-                                      ? _compact(totalMinutes)
-                                      : NumberFormat(
-                                        '#,###',
-                                      ).format(totalMinutes),
+                              // Full figures (scaled to fit) so the
+                              // "real-time" tiles visibly count up; "14M"
+                              // never changed.
+                              value: NumberFormat('#,###').format(totalMinutes),
                               icon: Icons.timer_rounded,
                               color: theme.colorScheme.tertiary,
                             ),
                             _MetricCard(
                               title: 'Total Seconds',
-                              value:
-                                  totalSeconds >= 100000
-                                      ? _compact(totalSeconds)
-                                      : NumberFormat(
-                                        '#,###',
-                                      ).format(totalSeconds),
+                              value: NumberFormat('#,###').format(totalSeconds),
                               icon: Icons.hourglass_full_rounded,
                               color: theme.colorScheme.tertiary,
                             ),
@@ -838,6 +848,9 @@ class _LifeScreenContentState extends State<_LifeScreenContent>
       initialDate: provider.dob ?? DateTime(2000, 1, 1),
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
+      // Birthdays are years back: open on the year grid, not a month.
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: 'Select your date of birth',
     );
     if (picked != null && context.mounted) {
       await provider.saveDOB(picked, context);
@@ -1272,17 +1285,35 @@ class _LifeMilestonesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    // Compare calendar dates, not instants: against "now" the birthday itself
+    // (midnight) counted as past and jumped a year ahead, and the day before
+    // rounded down to 0 days and already said "Happy Birthday".
+    final today = DateTime(now.year, now.month, now.day);
     DateTime nextBirthday = DateTime(now.year, dob.month, dob.day);
-    if (nextBirthday.isBefore(now)) {
+    if (nextBirthday.isBefore(today)) {
       nextBirthday = DateTime(now.year + 1, dob.month, dob.day);
     }
-    final daysToNextBirthday = nextBirthday.difference(now).inDays;
+    final daysToNextBirthday =
+        DateTime.utc(
+          nextBirthday.year,
+          nextBirthday.month,
+          nextBirthday.day,
+        ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
     final turningAge = nextBirthday.year - dob.year;
 
-    final daysLived = now.difference(dob).inDays;
+    final daysLived =
+        DateTime.utc(
+          today.year,
+          today.month,
+          today.day,
+        ).difference(DateTime.utc(dob.year, dob.month, dob.day)).inDays;
     final nextMilestoneDay = ((daysLived ~/ 1000) + 1) * 1000;
     final daysToMilestone = nextMilestoneDay - daysLived;
-    final nextMilestoneDate = dob.add(Duration(days: nextMilestoneDay));
+    final nextMilestoneDate = DateTime(
+      dob.year,
+      dob.month,
+      dob.day + nextMilestoneDay,
+    );
 
     return Card(
       elevation: 0,
@@ -1416,7 +1447,7 @@ class _LifeMilestonesCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'In $daysToMilestone days on ${DateFormat('MMM d, yyyy').format(nextMilestoneDate)}',
+                          'In $daysToMilestone day${daysToMilestone == 1 ? '' : 's'} on ${DateFormat('MMM d, yyyy').format(nextMilestoneDate)}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

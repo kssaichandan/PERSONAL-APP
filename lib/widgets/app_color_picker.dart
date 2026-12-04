@@ -57,6 +57,20 @@ const List<Color> appNoteColorPresets = [
   Color(0xFFD7CCC8), // Brown 100
 ];
 
+/// Accessibility labels parallel to [appNoteColorPresets].
+const List<String> appNoteColorPresetNames = [
+  'Rose',
+  'Peach',
+  'Lemon',
+  'Mint',
+  'Aqua',
+  'Sky',
+  'Lavender',
+  'Pink',
+  'Teal',
+  'Sand',
+];
+
 /// Premium, unified Custom Color Picker Dialog featuring:
 /// - Live `#HEX` color preview badge
 /// - 2D HSV Saturation & Value touch box
@@ -449,7 +463,11 @@ Future<Color?> showAppColorPickerSheet({
   return showModalBottomSheet<Color>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
+    // These sheets draw their own handle; the theme's would float
+    // above the transparent sheet as a second one.
+    showDragHandle: false,
     builder: (sheetCtx) {
       // Material (not a bare decorated Container) so the ListTiles inside can
       // paint their background and ink splashes.
@@ -588,9 +606,11 @@ Future<Color?> showAppColorPickerSheet({
                   child: GridView.builder(
                     shrinkWrap: true,
                     itemCount: presets.length + 1,
+                    // A fixed 5 columns made each swatch ~150px wide on
+                    // tablets and in landscape; cap the swatch size instead.
                     gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 5,
+                        const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 72,
                           mainAxisSpacing: 16,
                           crossAxisSpacing: 16,
                         ),
@@ -610,7 +630,7 @@ Future<Color?> showAppColorPickerSheet({
                                       initialColor:
                                           currentColor ??
                                           theme.colorScheme.primary,
-                                      title: 'Custom $title',
+                                      title: 'Custom Color',
                                       onPreviewChanged: onPreviewChanged,
                                     ),
                               );
@@ -661,12 +681,16 @@ Future<Color?> showAppColorPickerSheet({
                           currentColor != null &&
                           currentColor.toARGB32() == color.toARGB32();
                       final presetName =
-                          index < appDefaultColorPresetNames.length
+                          identical(presets, appDefaultColorPresets) &&
+                                  index < appDefaultColorPresetNames.length
                               ? appDefaultColorPresetNames[index]
-                              : 'color';
+                              : identical(presets, appNoteColorPresets) &&
+                                  index < appNoteColorPresetNames.length
+                              ? appNoteColorPresetNames[index]
+                              : 'color ${index + 1}';
 
                       return Semantics(
-                        label: 'Select accent color $presetName',
+                        label: 'Select color $presetName',
                         button: true,
                         selected: isSelected,
                         child: GestureDetector(

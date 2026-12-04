@@ -30,6 +30,16 @@ Color _categoryColor(String category, ThemeData theme) {
   };
 }
 
+/// Formats a stored "HH:mm" time in the device's 12/24-hour style.
+String _formatEventTime(BuildContext context, String? hhmm) {
+  if (hhmm == null) return 'All day';
+  final parts = hhmm.split(':');
+  final hour = int.tryParse(parts.first);
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+  if (hour == null || minute == null) return hhmm;
+  return TimeOfDay(hour: hour, minute: minute).format(context);
+}
+
 IconData _categoryIcon(String category) {
   return switch (category) {
     'Work' => Icons.work_rounded,
@@ -256,6 +266,36 @@ class CalendarProvider extends ChangeNotifier {
     }
     _loading = false;
     notifyListeners();
+  }
+
+  /// Everything from today on, for the Agenda ("Upcoming") view: one-off
+  /// events on their date, and each occurrence of a repeating event over the
+  /// next [recurringDays] days. It used to list every event ever created,
+  /// past ones included, and a repeating event only once on its start date.
+  List<({DateTime date, CalendarEvent event})> upcomingOccurrences({
+    int recurringDays = 30,
+  }) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final out = <({DateTime date, CalendarEvent event})>[];
+    for (final e in filteredEvents) {
+      if (e.recurrence == 'none') {
+        final d = DateTime(e.date.year, e.date.month, e.date.day);
+        if (!d.isBefore(today)) out.add((date: d, event: e));
+        continue;
+      }
+      for (var i = 0; i < recurringDays; i++) {
+        final d = DateTime(today.year, today.month, today.day + i);
+        if (_occursOnDay(e, d)) out.add((date: d, event: e));
+      }
+    }
+    out.sort((a, b) {
+      final byDate = a.date.compareTo(b.date);
+      if (byDate != 0) return byDate;
+      // All-day events first, then by time of day.
+      return (a.event.time ?? '').compareTo(b.event.time ?? '');
+    });
+    return out;
   }
 
   /// Events with any occurrence in the current visible month — used by month grid.
@@ -810,7 +850,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
+      // These sheets draw their own handle; the theme's would float
+      // above the transparent sheet as a second one.
+      showDragHandle: false,
       builder: (_) => EventEditor(event: event, selectedDate: selectedDate),
     );
   }
@@ -1041,7 +1085,12 @@ class _MonthViewContent extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isLandscape = constraints.maxWidth > constraints.maxHeight;
+        // Side by side only when there is real width for both halves. A
+        // phone with large text or a short screen can be wider than tall
+        // here, and splitting 360dp in two squashed the grid and the list.
+        final isLandscape =
+            constraints.maxWidth >= 560 &&
+            constraints.maxWidth > constraints.maxHeight;
         final agenda = _AgendaTimelineList(
           date: provider.selectedDate,
           events: selectedEvents,
@@ -1175,7 +1224,10 @@ class _MonthGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        // Square cells, but no taller than 48dp a row, so the day's events
+        // below the grid get more of the screen.
         var height = width * rows / 7;
+        if (height > rows * 48.0) height = rows * 48.0;
         final cap = [
           if (maxHeight != null) maxHeight!,
           if (constraints.hasBoundedHeight) constraints.maxHeight,
@@ -1294,7 +1346,11 @@ class _MonthGrid extends StatelessWidget {
                                       ? theme.colorScheme.onPrimary
                                       : (isCurrentMonth
                                           ? theme.colorScheme.onSurface
-                                          : theme.colorScheme.onSurfaceVariant),
+                                          // Days spilling in from the
+                                          // neighbouring months read as
+                                          // secondary, not as this month.
+                                          : theme.colorScheme.onSurface
+                                              .withValues(alpha: 0.38)),
                             ),
                           ),
                         ),
@@ -1620,7 +1676,11 @@ class _DayViewContentState extends State<_DayViewContent> {
                         showModalBottomSheet(
                           context: context,
                           isScrollControlled: true,
+                          useSafeArea: true,
                           backgroundColor: Colors.transparent,
+                          // These sheets draw their own handle; the theme's would float
+                          // above the transparent sheet as a second one.
+                          showDragHandle: false,
                           builder: (_) => EventEditor(event: e),
                         );
                       },
@@ -1638,7 +1698,10 @@ class _DayViewContentState extends State<_DayViewContent> {
             // Reserve room for the extended FAB floating over this list.
             padding: const EdgeInsets.fromLTRB(0, 8, 0, 96),
             itemBuilder: (context, hour) {
-              final hourFormatted = '${hour.toString().padLeft(2, '0')}:00';
+              final hourFormatted = TimeOfDay(
+                hour: hour,
+                minute: 0,
+              ).format(context);
               final hourEvents =
                   timedEvents.where((e) {
                     final h = int.tryParse(e.time!.split(':')[0]);
@@ -1688,7 +1751,10 @@ class _DayViewContentState extends State<_DayViewContent> {
                                         theme,
                                       );
                                       return Card(
-                                        elevation: 1,
+                                        // Opaque tint, no elevation: a
+                                        // see-through card let its own shadow
+                                        // show through and turned it grey.
+                                        elevation: 0,
                                         margin: const EdgeInsets.only(
                                           bottom: 6,
                                           right: 16,
@@ -1704,7 +1770,10 @@ class _DayViewContentState extends State<_DayViewContent> {
                                             ),
                                           ),
                                         ),
-                                        color: catColor.withValues(alpha: 0.1),
+                                        color: Color.alphaBlend(
+                                          catColor.withValues(alpha: 0.12),
+                                          theme.colorScheme.surface,
+                                        ),
                                         child: ListTile(
                                           dense: true,
                                           leading: Icon(
@@ -1721,7 +1790,11 @@ class _DayViewContentState extends State<_DayViewContent> {
                                           ),
                                           subtitle: Text(
                                             [
-                                              if (e.time != null) e.time!,
+                                              if (e.time != null)
+                                                _formatEventTime(
+                                                  context,
+                                                  e.time,
+                                                ),
                                               e.category,
                                             ].join(' · '),
                                           ),
@@ -1739,6 +1812,7 @@ class _DayViewContentState extends State<_DayViewContent> {
                                                   showModalBottomSheet(
                                                     context: context,
                                                     isScrollControlled: true,
+                                                    useSafeArea: true,
                                                     backgroundColor:
                                                         Colors.transparent,
                                                     builder:
@@ -1817,17 +1891,23 @@ class _AgendaViewContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allEvents = provider.filteredEvents;
+    final upcoming = provider.upcomingOccurrences();
 
-    if (allEvents.isEmpty) {
+    if (upcoming.isEmpty) {
       return _EmptyAgendaView(
         date: provider.selectedDate,
+        title: 'No upcoming events',
+        subtitle: 'Events from today onward will show up here',
         onAdd: () {
           HapticFeedback.mediumImpact();
           showModalBottomSheet(
             context: context,
             isScrollControlled: true,
+            useSafeArea: true,
             backgroundColor: Colors.transparent,
+            // These sheets draw their own handle; the theme's would float
+            // above the transparent sheet as a second one.
+            showDragHandle: false,
             builder: (_) => EventEditor(selectedDate: provider.selectedDate),
           );
         },
@@ -1837,15 +1917,16 @@ class _AgendaViewContent extends StatelessWidget {
     return ListView.builder(
       // Reserve room for the extended FAB floating over this list.
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-      itemCount: allEvents.length,
+      itemCount: upcoming.length,
       itemBuilder: (context, index) {
-        final e = allEvents[index];
+        final item = upcoming[index];
         return _AgendaEventCard(
-          event: e,
+          event: item.event,
+          date: item.date,
           provider: provider,
           showDateHeader:
               index == 0 ||
-              !DateUtils.isSameDay(allEvents[index - 1].date, e.date),
+              !DateUtils.isSameDay(upcoming[index - 1].date, item.date),
         );
       },
     );
@@ -1875,7 +1956,11 @@ class _AgendaTimelineList extends StatelessWidget {
           showModalBottomSheet(
             context: context,
             isScrollControlled: true,
+            useSafeArea: true,
             backgroundColor: Colors.transparent,
+            // These sheets draw their own handle; the theme's would float
+            // above the transparent sheet as a second one.
+            showDragHandle: false,
             builder: (_) => EventEditor(selectedDate: date),
           );
         },
@@ -1979,7 +2064,11 @@ class _AgendaTimelineList extends StatelessWidget {
                           showModalBottomSheet(
                             context: context,
                             isScrollControlled: true,
+                            useSafeArea: true,
                             backgroundColor: Colors.transparent,
+                            // These sheets draw their own handle; the theme's would float
+                            // above the transparent sheet as a second one.
+                            showDragHandle: false,
                             builder: (_) => EventEditor(event: e),
                           );
                         },
@@ -2062,7 +2151,7 @@ class _AgendaTimelineList extends StatelessWidget {
                                     color: theme.colorScheme.outline,
                                   ),
                                   Text(
-                                    e.time ?? 'All day',
+                                    _formatEventTime(context, e.time),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       fontWeight: FontWeight.w600,
                                       color: theme.colorScheme.outline,
@@ -2120,14 +2209,34 @@ class _AgendaTimelineList extends StatelessWidget {
 
 class _AgendaEventCard extends StatelessWidget {
   final CalendarEvent event;
+
+  /// The day this occurrence falls on (differs from [CalendarEvent.date] for
+  /// repeating events).
+  final DateTime date;
   final CalendarProvider provider;
   final bool showDateHeader;
 
   const _AgendaEventCard({
     required this.event,
+    required this.date,
     required this.provider,
     required this.showDateHeader,
   });
+
+  String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final diff =
+        DateTime.utc(
+          d.year,
+          d.month,
+          d.day,
+        ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+    if (diff == 0) return 'Today · ${DateFormat('EEEE, MMMM d').format(d)}';
+    if (diff == 1) return 'Tomorrow · ${DateFormat('EEEE, MMMM d').format(d)}';
+    if (d.year == now.year) return DateFormat('EEEE, MMMM d').format(d);
+    return DateFormat('EEEE, MMMM d, yyyy').format(d);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2141,7 +2250,7 @@ class _AgendaEventCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 16, bottom: 8),
             child: Text(
-              DateFormat('EEEE, MMMM d, yyyy').format(event.date),
+              _dayLabel(date),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
                 color: theme.colorScheme.primary,
@@ -2174,13 +2283,27 @@ class _AgendaEventCard extends StatelessWidget {
             ),
             subtitle: Text(
               [
-                event.time ?? 'All day',
+                _formatEventTime(context, event.time),
                 event.category,
                 if (event.recurrence != 'none') 'Repeats ${event.recurrence}',
               ].join(' · '),
             ),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                useSafeArea: true,
+                backgroundColor: Colors.transparent,
+                // These sheets draw their own handle; the theme's would float
+                // above the transparent sheet as a second one.
+                showDragHandle: false,
+                builder: (_) => EventEditor(event: event),
+              );
+            },
             trailing: IconButton(
               icon: const Icon(Icons.more_vert_rounded),
+              tooltip: 'Event options',
               onPressed: () {
                 HapticFeedback.selectionClick();
                 _showActionMenu(context);
@@ -2207,7 +2330,11 @@ class _AgendaEventCard extends StatelessWidget {
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
+                      useSafeArea: true,
                       backgroundColor: Colors.transparent,
+                      // These sheets draw their own handle; the theme's would float
+                      // above the transparent sheet as a second one.
+                      showDragHandle: false,
                       builder: (_) => EventEditor(event: event),
                     );
                   },
@@ -2251,7 +2378,11 @@ void _confirmDeleteEvent(
             size: 28,
           ),
           title: const Text('Delete Event'),
-          content: Text('Are you sure you want to delete "${event.title}"?'),
+          content: Text(
+            event.recurrence == 'none'
+                ? 'Are you sure you want to delete "${event.title}"?'
+                : 'Delete "${event.title}" and all of its repeats?',
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -2285,66 +2416,135 @@ void _confirmDeleteEvent(
 class _EmptyAgendaView extends StatelessWidget {
   final DateTime date;
   final VoidCallback onAdd;
+  final String title;
+  final String? subtitle;
 
-  const _EmptyAgendaView({required this.date, required this.onAdd});
+  const _EmptyAgendaView({
+    required this.date,
+    required this.onAdd,
+    this.title = 'No events planned',
+    this.subtitle,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return LayoutBuilder(
-      builder:
-          (context, constraints) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight:
-                    constraints.hasBoundedHeight ? constraints.maxHeight : 0,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
+      builder: (context, constraints) {
+        // Under the month grid the pane can be short; drop the big
+        // illustration there so the text never ends up behind the FAB.
+        final compact =
+            constraints.hasBoundedHeight && constraints.maxHeight < 300;
+        if (compact) {
+          // A single top-aligned row: the floating "New Event" button sits
+          // at the bottom right of this pane, so keep clear of it.
+          return SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 88),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer.withValues(
+                      alpha: 0.4,
+                    ),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.event_available_rounded,
+                    size: 24,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer.withValues(
-                            alpha: 0.3,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.event_available_rounded,
-                          size: 48,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
                       Text(
-                        'No events planned',
-                        style: theme.textTheme.titleMedium?.copyWith(
+                        title,
+                        style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
-                        'Tap below to add an event for ${DateFormat('MMM d').format(date)}',
+                        subtitle ??
+                            'Nothing on ${DateFormat('EEE, MMM d').format(date)} yet',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.outline,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton.icon(
-                        onPressed: onAdd,
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Add Event'),
                       ),
                     ],
                   ),
                 ),
+              ],
+            ),
+          );
+        }
+        return SingleChildScrollView(
+          // Bottom padding keeps the content centred in the space above the
+          // floating "New Event" button rather than underneath it.
+          padding: EdgeInsets.fromLTRB(24, compact ? 12 : 24, 24, 88),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight:
+                  constraints.hasBoundedHeight
+                      ? (constraints.maxHeight - (compact ? 100 : 112)).clamp(
+                        0.0,
+                        double.infinity,
+                      )
+                      : 0,
+            ),
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: EdgeInsets.all(compact ? 12 : 20),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primaryContainer.withValues(
+                        alpha: 0.3,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.event_available_rounded,
+                      size: compact ? 28 : 48,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  SizedBox(height: compact ? 8 : 16),
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle ??
+                        'Nothing on ${DateFormat('EEE, MMM d').format(date)} yet',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(height: 16),
+                    FilledButton.tonalIcon(
+                      onPressed: onAdd,
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Add Event'),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
+        );
+      },
     );
   }
 }
@@ -2389,6 +2589,7 @@ class _EventEditorState extends State<EventEditor> {
       _isAllDay = true;
     }
 
+    _lastTitleText = _titleCtrl.text;
     _titleCtrl.addListener(_onTitleChanged);
     _notesCtrl.addListener(_onNotesChanged);
   }
@@ -2402,7 +2603,13 @@ class _EventEditorState extends State<EventEditor> {
     super.dispose();
   }
 
+  String _lastTitleText = '';
+
   void _onTitleChanged() {
+    // The controller also notifies on focus/cursor moves; only validate once
+    // the text itself changes, so a new event doesn't open already "in error".
+    if (_titleCtrl.text == _lastTitleText) return;
+    _lastTitleText = _titleCtrl.text;
     setState(() {
       if (_titleCtrl.text.trim().isEmpty) {
         _titleError = 'Title is required';
@@ -2420,11 +2627,16 @@ class _EventEditorState extends State<EventEditor> {
 
   Future<void> _pickDate() async {
     HapticFeedback.selectionClick();
+    var first = DateTime.now().subtract(const Duration(days: 365 * 5));
+    final last = DateTime.now().add(const Duration(days: 365 * 10));
+    // showDatePicker asserts if the initial date is outside the range, which
+    // an older event's date can be.
+    if (_date.isBefore(first)) first = _date;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date,
-      firstDate: DateTime.now().subtract(const Duration(days: 365 * 5)),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 10)),
+      initialDate: _date.isAfter(last) ? last : _date,
+      firstDate: first,
+      lastDate: last,
     );
     if (picked != null && mounted) setState(() => _date = picked);
   }
@@ -2445,9 +2657,13 @@ class _EventEditorState extends State<EventEditor> {
 
   Future<void> _pickRecurrenceEnd() async {
     HapticFeedback.selectionClick();
+    final suggested = _date.add(const Duration(days: 30));
+    final current = _recurrenceEnd;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _recurrenceEnd ?? _date.add(const Duration(days: 30)),
+      // The start date may have moved past a previously chosen end date.
+      initialDate:
+          current == null || current.isBefore(_date) ? suggested : current,
       firstDate: _date,
       lastDate: _date.add(const Duration(days: 365 * 10)),
     );
@@ -2502,7 +2718,16 @@ class _EventEditorState extends State<EventEditor> {
       notes: _notesCtrl.text,
       category: _category,
       recurrence: _recurrence,
-      recurrenceEnd: _recurrence != 'none' ? _recurrenceEnd : null,
+      // An end date before the start (possible after moving the start date)
+      // would hide every occurrence; treat it as "no end date".
+      recurrenceEnd:
+          _recurrence != 'none' &&
+                  _recurrenceEnd != null &&
+                  !_recurrenceEnd!.isBefore(
+                    DateTime(_date.year, _date.month, _date.day),
+                  )
+              ? _recurrenceEnd
+              : null,
     );
     await provider.save(event);
     if (!mounted) return;
@@ -2527,7 +2752,11 @@ class _EventEditorState extends State<EventEditor> {
               size: 28,
             ),
             title: const Text('Delete Event'),
-            content: Text('Are you sure you want to delete "${event.title}"?'),
+            content: Text(
+              event.recurrence == 'none'
+                  ? 'Are you sure you want to delete "${event.title}"?'
+                  : 'Delete "${event.title}" and all of its repeats?',
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -2786,6 +3015,9 @@ class _EventEditorState extends State<EventEditor> {
                           final color = _categoryColor(cat, theme);
                           return ChoiceChip(
                             selected: isSelected,
+                            // Keep the colour dot; a checkmark over it read
+                            // as a grey blob. The fill marks the selection.
+                            showCheckmark: false,
                             avatar: Container(
                               width: 10,
                               height: 10,
