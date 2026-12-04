@@ -19,8 +19,9 @@ String deltaToPlainText(String? deltaJson) {
         buffer.write(text);
       }
     }
-    final result = buffer.toString().trim();
-    return result.isEmpty ? deltaJson : result;
+    // A valid but empty delta is an empty note body. Returning the raw JSON
+    // here made empty notes preview as `[{"insert":"\n"}]` and count 1 word.
+    return buffer.toString().trim();
   } catch (_) {
     return deltaJson;
   }

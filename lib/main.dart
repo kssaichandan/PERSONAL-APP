@@ -20,6 +20,18 @@ import 'theme/app_theme.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Draw behind transparent system bars on every Android version, the way
+  // Android 15+ already forces. Each screen keeps its content clear of the
+  // bars with SafeArea / viewPadding, so this looks the same on all devices.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    ),
+  );
   final prefs = await SharedPreferences.getInstance();
   await AppDatabase.instance.database;
   final notificationService = NotificationService();
@@ -82,6 +94,13 @@ class PersonalApp extends StatelessWidget {
             theme: AppTheme.lightTheme(theme.$2),
             darkTheme: AppTheme.darkTheme(theme.$2),
             themeMode: theme.$1,
+            // Screens without an AppBar (onboarding) still need status and
+            // navigation bar icons that contrast with the app background.
+            builder:
+                (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: AppTheme.systemBarsFor(Theme.of(context).brightness),
+                  child: child ?? const SizedBox.shrink(),
+                ),
             home:
                 prefs.getBool('onboarding_complete_v1') ?? false
                     ? const MainScreen()
@@ -188,7 +207,9 @@ class _MainScreenState extends State<MainScreen> {
           final tallRail = constraints.maxHeight >= 640;
           return Scaffold(
             body: SafeArea(
-              bottom: false,
+              // With a bottom NavigationBar the bar itself clears the system
+              // navigation area; with the side rail nothing else does.
+              bottom: isWide,
               child: Row(
                 children: [
                   if (isWide)

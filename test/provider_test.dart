@@ -9,6 +9,7 @@ import 'package:personal_app/features/life.dart';
 import 'package:personal_app/features/settings_provider.dart';
 import 'package:personal_app/database.dart';
 import 'package:personal_app/services/notification_service.dart';
+import 'package:personal_app/utils/text_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:timezone/timezone.dart' as tz;
@@ -238,6 +239,60 @@ void main() {
         provider.input('1');
       }
       expect(provider.expression.length, equals(50));
+    });
+
+    test('CE clears only the number being typed', () {
+      provider.loadExpression('12+345');
+      provider.input('CE');
+      expect(provider.expression, equals('12+'));
+      provider.input('6');
+      provider.input('=');
+      expect(provider.result, equals('18'));
+    });
+
+    test('C clears the whole expression', () {
+      provider.loadExpression('12+345');
+      provider.input('C');
+      expect(provider.expression, isEmpty);
+    });
+
+    test('a value next to a bracket or constant multiplies', () {
+      provider.loadExpression('3(4+1)');
+      provider.input('=');
+      expect(provider.result, equals('15'));
+      provider.loadExpression('2π');
+      provider.input('=');
+      expect(double.parse(provider.result), closeTo(6.2831853, 1e-6));
+    });
+
+    test('chaining off an exponent-form result keeps working', () {
+      provider.loadExpression('1.5e+3+1');
+      provider.input('=');
+      expect(provider.result, equals('1501'));
+    });
+
+    test('reciprocal wraps the expression', () {
+      provider.loadExpression('4');
+      provider.reciprocal();
+      provider.input('=');
+      expect(provider.result, equals('0.25'));
+    });
+  });
+
+  group('deltaToPlainText', () {
+    test('an empty delta is an empty body, not raw JSON', () {
+      expect(deltaToPlainText(r'[{"insert":"\n"}]'), isEmpty);
+    });
+
+    test('legacy plain text passes through', () {
+      expect(deltaToPlainText('just text'), equals('just text'));
+    });
+
+    test('text inserts are joined and trimmed', () {
+      expect(
+        deltaToPlainText(r'[{"insert":"Hello "},{"insert":"world\n"}]'),
+        equals('Hello world'),
+      );
     });
   });
 

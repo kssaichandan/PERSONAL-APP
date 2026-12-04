@@ -109,7 +109,8 @@ class Note {
 String _wordCount(String deltaJson) {
   try {
     final text = deltaToPlainText(deltaJson);
-    return '${text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length} words';
+    final n = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    return '$n ${n == 1 ? 'word' : 'words'}';
   } catch (_) {
     return '0 words';
   }
@@ -135,7 +136,7 @@ class NotesProvider extends ChangeNotifier {
   List<Note> get notes {
     var list = _query.isNotEmpty ? _filtered : _notes;
     list = list.where((n) => n.deletedAt == null).toList();
-    switch (_filterTag) {
+    switch (filterTag) {
       case 'favorite':
         list = list.where((n) => n.favorite && !n.archived).toList();
       case 'reminder':
@@ -181,7 +182,20 @@ class NotesProvider extends ChangeNotifier {
   bool get showArchived => _showArchived;
   bool get gridView => _gridView;
   String get sortBy => _sortBy;
-  String get filterTag => _filterTag;
+
+  /// The active filter. Its chip disappears once nothing matches it (e.g. the
+  /// last favourite is un-starred), so fall back to 'all' rather than leave
+  /// the list stuck empty with no chip left to tap.
+  String get filterTag {
+    final count = switch (_filterTag) {
+      'favorite' => favoriteCount,
+      'reminder' => reminderCount,
+      'priority' => highPriorityCount,
+      'archived' => archivedCount,
+      _ => 1,
+    };
+    return count > 0 ? _filterTag : 'all';
+  }
 
   NotesProvider({NotificationService? notificationService})
     : _notificationService = notificationService {
@@ -648,7 +662,10 @@ class _NotesScreenState extends State<NotesScreen> {
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
-                      hintText: 'Search notes by title or content...',
+                      // The rounded Container behind supplies the fill; the
+                      // theme's square-cornered fill showed as a second box.
+                      filled: false,
+                      hintText: 'Search notes',
                       hintStyle: TextStyle(
                         fontSize: 14,
                         color: theme.colorScheme.onSurfaceVariant.withValues(
@@ -702,6 +719,10 @@ class _NotesScreenState extends State<NotesScreen> {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Consumer<NotesProvider>(
                   builder: (context, p, _) {
+                    // A lone "All (0)" chip on an empty screen is noise.
+                    if (p.totalCount == 0 && p.archivedCount == 0) {
+                      return const SizedBox.shrink();
+                    }
                     final chips = [
                       ('all', 'All', p.totalCount, Icons.notes_rounded),
                       if (p.favoriteCount > 0)
@@ -985,222 +1006,262 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   void _showTrash(BuildContext context) {
-    final provider = context.read<NotesProvider>();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder:
           (_) => DraggableScrollableSheet(
             initialChildSize: 0.6,
             minChildSize: 0.3,
             maxChildSize: 0.9,
             expand: false,
+            // Consumer, so restoring or deleting a note updates the sheet
+            // in place instead of leaving the stale row on screen.
             builder:
-                (_, scrollController) => Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
+                (_, scrollController) => Consumer<NotesProvider>(
+                  builder:
+                      (context, provider, _) => Column(
                         children: [
-                          const Text(
-                            'Trash',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const Spacer(),
-                          Flexible(
-                            child: Text(
-                              '${provider.trashCount} note${provider.trashCount != 1 ? 's' : ''}',
-                              style: Theme.of(context).textTheme.labelMedium,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          if (provider.trashCount > 0)
-                            TextButton(
-                              onPressed: () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: context,
-                                  builder:
-                                      (ctx) => AlertDialog(
-                                        title: const Text('Empty Trash'),
-                                        content: Text(
-                                          'Permanently delete all ${provider.trashCount} trashed note${provider.trashCount != 1 ? 's' : ''}? This action cannot be undone.',
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed:
-                                                () => Navigator.pop(ctx, false),
-                                            child: const Text('Cancel'),
-                                          ),
-                                          TextButton(
-                                            onPressed:
-                                                () => Navigator.pop(ctx, true),
-                                            child: Text(
-                                              'Delete All',
-                                              style: TextStyle(
-                                                color:
-                                                    Theme.of(
-                                                      context,
-                                                    ).colorScheme.error,
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 12, 12),
+                            child: Row(
+                              children: [
+                                const Text(
+                                  'Trash',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                // Count beside the title, the action at the
+                                // far right (Spacer + Flexible used to strand
+                                // the count mid-row and the button short of
+                                // the edge).
+                                Expanded(
+                                  child: Text(
+                                    '${provider.trashCount} note${provider.trashCount != 1 ? 's' : ''}',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelMedium?.copyWith(
+                                      color:
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (provider.trashCount > 0)
+                                  TextButton(
+                                    onPressed: () async {
+                                      final confirmed = await showDialog<bool>(
+                                        context: context,
+                                        builder:
+                                            (ctx) => AlertDialog(
+                                              title: const Text('Empty Trash'),
+                                              content: Text(
+                                                'Permanently delete all ${provider.trashCount} trashed note${provider.trashCount != 1 ? 's' : ''}? This action cannot be undone.',
                                               ),
+                                              actions: [
+                                                TextButton(
+                                                  onPressed:
+                                                      () => Navigator.pop(
+                                                        ctx,
+                                                        false,
+                                                      ),
+                                                  child: const Text('Cancel'),
+                                                ),
+                                                TextButton(
+                                                  onPressed:
+                                                      () => Navigator.pop(
+                                                        ctx,
+                                                        true,
+                                                      ),
+                                                  child: Text(
+                                                    'Delete All',
+                                                    style: TextStyle(
+                                                      color:
+                                                          Theme.of(
+                                                            context,
+                                                          ).colorScheme.error,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                      );
+                                      if (confirmed == true) {
+                                        for (final n in provider.trashedNotes) {
+                                          await provider.delete(n.id!);
+                                        }
+                                        if (context.mounted) {
+                                          Navigator.pop(context);
+                                        }
+                                      }
+                                    },
+                                    child: Text(
+                                      'Empty Trash',
+                                      style: TextStyle(
+                                        color:
+                                            Theme.of(context).colorScheme.error,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const Divider(height: 1),
+                          Expanded(
+                            child:
+                                provider.trashedNotes.isEmpty
+                                    ? Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.delete_outline,
+                                            size: 48,
+                                            color:
+                                                Theme.of(
+                                                  context,
+                                                ).colorScheme.outline,
+                                          ),
+                                          const SizedBox(height: 12),
+                                          const Text(
+                                            'Trash is empty',
+                                            style: TextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Deleted notes will appear here',
+                                            style: Theme.of(
+                                              context,
+                                            ).textTheme.bodySmall?.copyWith(
+                                              color:
+                                                  Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                             ),
                                           ),
                                         ],
                                       ),
-                                );
-                                if (confirmed == true) {
-                                  for (final n in provider.trashedNotes) {
-                                    await provider.delete(n.id!);
-                                  }
-                                  if (context.mounted) Navigator.pop(context);
-                                }
-                              },
-                              child: Text(
-                                'Empty Trash',
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    Expanded(
-                      child:
-                          provider.trashedNotes.isEmpty
-                              ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.delete_outline,
-                                      size: 48,
-                                      color:
-                                          Theme.of(context).colorScheme.outline,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    const Text(
-                                      'Trash is empty',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Deleted notes will appear here',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall?.copyWith(
-                                        color:
-                                            Theme.of(
+                                    )
+                                    : ListView.builder(
+                                      controller: scrollController,
+                                      padding: EdgeInsets.only(
+                                        bottom:
+                                            MediaQuery.viewPaddingOf(
                                               context,
-                                            ).colorScheme.onSurfaceVariant,
+                                            ).bottom +
+                                            8,
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              )
-                              : ListView.builder(
-                                controller: scrollController,
-                                itemCount: provider.trashedNotes.length,
-                                itemBuilder: (_, i) {
-                                  final note = provider.trashedNotes[i];
-                                  return ListTile(
-                                    title: Text(
-                                      note.title.isEmpty
-                                          ? 'Untitled'
-                                          : note.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    subtitle: Text(
-                                      DateFormat.yMMMd().format(
-                                        note.deletedAt!,
-                                      ),
-                                      style:
-                                          Theme.of(context).textTheme.bodySmall,
-                                    ),
-                                    leading: const Icon(Icons.delete_outline),
-                                    trailing: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        IconButton(
-                                          icon: const Icon(Icons.restore),
-                                          tooltip: 'Restore',
-                                          onPressed:
-                                              () => provider.restore(note),
-                                        ),
-                                        IconButton(
-                                          icon: Icon(
-                                            Icons.delete_forever,
-                                            color:
+                                      itemCount: provider.trashedNotes.length,
+                                      itemBuilder: (_, i) {
+                                        final note = provider.trashedNotes[i];
+                                        return ListTile(
+                                          title: Text(
+                                            note.title.isEmpty
+                                                ? 'Untitled'
+                                                : note.title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          subtitle: Text(
+                                            DateFormat.yMMMd().format(
+                                              note.deletedAt!,
+                                            ),
+                                            style:
                                                 Theme.of(
                                                   context,
-                                                ).colorScheme.error,
+                                                ).textTheme.bodySmall,
                                           ),
-                                          tooltip: 'Delete permanently',
-                                          onPressed: () async {
-                                            final confirmed = await showDialog<
-                                              bool
-                                            >(
-                                              context: context,
-                                              builder:
-                                                  (ctx) => AlertDialog(
-                                                    title: const Text(
-                                                      'Delete Permanently',
-                                                    ),
-                                                    content: Text(
-                                                      'Permanently delete "${note.title.isNotEmpty ? note.title : 'Untitled'}"? This action cannot be undone.',
-                                                    ),
-                                                    actions: [
-                                                      TextButton(
-                                                        onPressed:
-                                                            () => Navigator.pop(
-                                                              ctx,
-                                                              false,
-                                                            ),
-                                                        child: const Text(
-                                                          'Cancel',
-                                                        ),
-                                                      ),
-                                                      TextButton(
-                                                        onPressed:
-                                                            () => Navigator.pop(
-                                                              ctx,
-                                                              true,
-                                                            ),
-                                                        child: Text(
-                                                          'Delete',
-                                                          style: TextStyle(
-                                                            color:
-                                                                Theme.of(
-                                                                      context,
-                                                                    )
-                                                                    .colorScheme
-                                                                    .error,
+                                          leading: const Icon(
+                                            Icons.delete_outline,
+                                          ),
+                                          trailing: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              IconButton(
+                                                icon: const Icon(Icons.restore),
+                                                tooltip: 'Restore',
+                                                onPressed:
+                                                    () =>
+                                                        provider.restore(note),
+                                              ),
+                                              IconButton(
+                                                icon: Icon(
+                                                  Icons.delete_forever,
+                                                  color:
+                                                      Theme.of(
+                                                        context,
+                                                      ).colorScheme.error,
+                                                ),
+                                                tooltip: 'Delete permanently',
+                                                onPressed: () async {
+                                                  final confirmed = await showDialog<
+                                                    bool
+                                                  >(
+                                                    context: context,
+                                                    builder:
+                                                        (ctx) => AlertDialog(
+                                                          title: const Text(
+                                                            'Delete Permanently',
                                                           ),
+                                                          content: Text(
+                                                            'Permanently delete "${note.title.isNotEmpty ? note.title : 'Untitled'}"? This action cannot be undone.',
+                                                          ),
+                                                          actions: [
+                                                            TextButton(
+                                                              onPressed:
+                                                                  () =>
+                                                                      Navigator.pop(
+                                                                        ctx,
+                                                                        false,
+                                                                      ),
+                                                              child: const Text(
+                                                                'Cancel',
+                                                              ),
+                                                            ),
+                                                            TextButton(
+                                                              onPressed:
+                                                                  () =>
+                                                                      Navigator.pop(
+                                                                        ctx,
+                                                                        true,
+                                                                      ),
+                                                              child: Text(
+                                                                'Delete',
+                                                                style: TextStyle(
+                                                                  color:
+                                                                      Theme.of(
+                                                                        context,
+                                                                      ).colorScheme.error,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
                                                         ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                            );
-                                            if (confirmed == true) {
-                                              await provider.delete(note.id!);
-                                            }
-                                          },
-                                        ),
-                                      ],
+                                                  );
+                                                  if (confirmed == true) {
+                                                    await provider.delete(
+                                                      note.id!,
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      },
                                     ),
-                                  );
-                                },
-                              ),
-                    ),
-                  ],
+                          ),
+                        ],
+                      ),
                 ),
           ),
     );
@@ -1581,11 +1642,18 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     with WidgetsBindingObserver {
   late QuillController _controller;
   late TextEditingController _titleController;
+  final FocusNode _editorFocus = FocusNode();
+  final ScrollController _editorScroll = ScrollController();
   bool _saving = false;
   bool _isDirty = false;
   String _saveStatus = '';
   Note? _editingNote;
   bool _isExiting = false;
+
+  /// What is stored for this note, so "dirty" means the text really differs
+  /// rather than "a listener fired" (moving the cursor fires one too).
+  String _savedTitle = '';
+  String _savedContent = '';
 
   @override
   void initState() {
@@ -1606,12 +1674,22 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     } else {
       _controller = QuillController.basic();
     }
-    _titleController.addListener(_markDirty);
-    _controller.addListener(_markDirty);
+    _savedTitle = _titleController.text;
+    _savedContent = _currentContent();
+    _titleController.addListener(_onEdited);
+    _controller.addListener(_onEdited);
   }
 
-  void _markDirty() {
-    _isDirty = true;
+  String _currentContent() =>
+      jsonEncode(_controller.document.toDelta().toJson());
+
+  void _onEdited() {
+    final dirty =
+        _titleController.text != _savedTitle ||
+        _currentContent() != _savedContent;
+    // setState, so PopScope.canPop is rebuilt: without it a back gesture
+    // after typing still saw "clean" and closed the editor unsaved.
+    if (dirty != _isDirty && mounted) setState(() => _isDirty = dirty);
   }
 
   @override
@@ -1619,46 +1697,60 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     WidgetsBinding.instance.removeObserver(this);
     _titleController.dispose();
     _controller.dispose();
+    _editorFocus.dispose();
+    _editorScroll.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Save quietly when the app goes to the background, but keep the editor
+    // open: closing it here meant coming back to the list mid-sentence.
     if (state == AppLifecycleState.paused && !_saving) {
-      _save();
+      _persist(close: false);
     }
   }
 
   Future<void> _updateNote(Note Function(Note) updater) async {
-    final current =
-        _editingNote ??
-        Note(
+    final now = DateTime.now();
+    // Start from what is on screen, not the last saved copy, so changing a
+    // colour or a star never writes stale text over what was just typed.
+    final current = (_editingNote ??
+            Note(title: '', content: '', createdAt: now, updatedAt: now))
+        .copyWith(
           title: _titleController.text,
-          content: jsonEncode(_controller.document.toDelta().toJson()),
-          createdAt: DateTime.now(),
-          updatedAt: DateTime.now(),
+          content: _currentContent(),
+          updatedAt: now,
         );
     final updated = updater(current);
     final id = await widget.provider.save(updated);
     if (mounted) {
       setState(() {
         _editingNote = updated.copyWith(id: id);
+        _savedTitle = updated.title;
+        _savedContent = updated.content;
+        _isDirty = false;
       });
     }
   }
 
-  void _save() async {
+  void _save() => _persist(close: true);
+
+  Future<void> _persist({required bool close}) async {
     if (_saving) return;
     final title = _titleController.text.trim();
-    final content = jsonEncode(_controller.document.toDelta().toJson());
+    final content = _currentContent();
     final plainText = deltaToPlainText(content).trim();
 
-    // If new note and completely empty, silently discard without cluttering database
+    // A brand-new note with nothing in it is discarded, not stored.
     if (_editingNote == null && title.isEmpty && plainText.isEmpty) {
-      _isExiting = true;
-      Navigator.pop(context);
+      if (close) {
+        _isExiting = true;
+        Navigator.pop(context);
+      }
       return;
     }
+    if (!close && !_isDirty) return;
 
     setState(() {
       _saving = true;
@@ -1681,18 +1773,20 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     if (!mounted) return;
     setState(() {
       _editingNote = note.copyWith(id: id);
+      _savedTitle = note.title;
+      _savedContent = content;
+      _isDirty = false;
       _saving = false;
       _saveStatus = 'Saved';
-      _isExiting = true;
+      if (close) _isExiting = true;
     });
+    if (close) {
+      Navigator.pop(context);
+      return;
+    }
     Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) {
-        setState(() {
-          _saveStatus = '';
-        });
-      }
+      if (mounted) setState(() => _saveStatus = '');
     });
-    Navigator.pop(context);
   }
 
   void _share() {
@@ -1702,14 +1796,19 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
   }
 
   Future<void> _pickReminder() async {
+    final now = DateTime.now();
+    final existing = _editingNote?.reminderTime;
+    // A reminder that already fired is in the past, and showDatePicker
+    // asserts when the initial date is before firstDate.
     final initial =
-        _editingNote?.reminderTime ??
-        DateTime.now().add(const Duration(hours: 1));
+        existing != null && existing.isAfter(now)
+            ? existing
+            : now.add(const Duration(hours: 1));
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365 * 2)),
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
@@ -1724,10 +1823,23 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
       time.hour,
       time.minute,
     );
+    if (!scheduled.isAfter(DateTime.now())) {
+      showErrorSnackBar(context, 'Pick a time in the future for the reminder');
+      return;
+    }
     await _updateNote((n) => n.copyWith(reminderTime: scheduled));
+    if (mounted) {
+      showSuccessSnackBar(
+        context,
+        'Reminder set for ${DateFormat.MMMd().add_jm().format(scheduled)}',
+      );
+    }
   }
 
   void _duplicate() async {
+    // Keep any edits to this note before leaving it for the list.
+    await _persist(close: false);
+    if (!mounted) return;
     final note = Note(
       title: '${_titleController.text} (Copy)',
       content: jsonEncode(_controller.document.toDelta().toJson()),
@@ -1800,43 +1912,45 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
         ),
       ),
       builder:
-          (sheetCtx) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Set Priority',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
-                ...List.generate(4, (i) {
-                  final label = _priorityLabel(i);
-                  final description = _priorityDescription(i);
-                  final isSel = (_editingNote?.priority ?? 0) == i;
-                  return ListTile(
-                    title: Text(label),
-                    subtitle: Text(
-                      description,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+          (sheetCtx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Set Priority',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 12),
+                  ...List.generate(4, (i) {
+                    final label = _priorityLabel(i);
+                    final description = _priorityDescription(i);
+                    final isSel = (_editingNote?.priority ?? 0) == i;
+                    return ListTile(
+                      title: Text(label),
+                      subtitle: Text(
+                        description,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    trailing:
-                        isSel
-                            ? Icon(
-                              Icons.check,
-                              color: Theme.of(context).colorScheme.primary,
-                            )
-                            : null,
-                    onTap: () async {
-                      final nav = Navigator.of(sheetCtx);
-                      await _updateNote((n) => n.copyWith(priority: i));
-                      nav.pop();
-                    },
-                  );
-                }),
-              ],
+                      trailing:
+                          isSel
+                              ? Icon(
+                                Icons.check,
+                                color: Theme.of(context).colorScheme.primary,
+                              )
+                              : null,
+                      onTap: () async {
+                        final nav = Navigator.of(sheetCtx);
+                        await _updateNote((n) => n.copyWith(priority: i));
+                        nav.pop();
+                      },
+                    );
+                  }),
+                ],
+              ),
             ),
           ),
     );
@@ -1848,14 +1962,17 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
     final isDark = theme.brightness == Brightness.dark;
     final Color? noteBg =
         _editingNote?.color != null
-            ? Color(
-              _editingNote!.color!,
-            ).withValues(alpha: isDark ? 0.22 : 0.35)
+            ? Color.alphaBlend(
+              Color(
+                _editingNote!.color!,
+              ).withValues(alpha: isDark ? 0.22 : 0.35),
+              theme.colorScheme.surface,
+            )
             : null;
-
-    final wordCount = _wordCount(
-      jsonEncode(_controller.document.toDelta().toJson()),
+    final mutedStyle = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
     );
+
     return PopScope(
       canPop: _isExiting || !_isDirty,
       onPopInvokedWithResult: (didPop, _) {
@@ -1866,54 +1983,36 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
         resizeToAvoidBottomInset: true,
         appBar: AppBar(
           backgroundColor: noteBg,
-          title: TextField(
-            controller: _titleController,
-            decoration: const InputDecoration(
-              hintText: 'Enter note title',
-              border: InputBorder.none,
-              filled: false,
-              contentPadding: EdgeInsets.zero,
-            ),
-            style: Theme.of(context).textTheme.titleLarge,
-            maxLength: 100,
-            buildCounter: (
-              context, {
-              required currentLength,
-              required isFocused,
-              maxLength,
-            }) {
-              if (!isFocused) return null;
-              return Text(
-                '$currentLength/$maxLength',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color:
-                      currentLength > 80
-                          ? Theme.of(context).colorScheme.error
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              );
-            },
-          ),
+          scrolledUnderElevation: 0,
           actions: [
             IconButton(
               icon: Icon(
-                _editingNote?.favorite == true ? Icons.star : Icons.star_border,
+                _editingNote?.favorite == true
+                    ? Icons.star_rounded
+                    : Icons.star_border_rounded,
                 color:
                     _editingNote?.favorite == true
                         ? theme.colorScheme.tertiary
                         : null,
               ),
-              tooltip: 'Favorite',
+              tooltip:
+                  _editingNote?.favorite == true
+                      ? 'Remove from favorites'
+                      : 'Favorite',
               onPressed:
                   () => _updateNote((n) => n.copyWith(favorite: !n.favorite)),
             ),
             IconButton(
-              icon: const Icon(Icons.color_lens_outlined),
+              icon: const Icon(Icons.palette_outlined),
               tooltip: 'Change color',
               onPressed: _pickColor,
             ),
             IconButton(
-              icon: const Icon(Icons.notifications_outlined),
+              icon: Icon(
+                _editingNote?.reminderTime != null
+                    ? Icons.notifications_active_rounded
+                    : Icons.notifications_none_rounded,
+              ),
               tooltip:
                   _editingNote?.reminderTime != null
                       ? 'Edit reminder'
@@ -1921,12 +2020,12 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
               onPressed: _pickReminder,
               color:
                   _editingNote?.reminderTime != null
-                      ? Theme.of(context).colorScheme.primary
+                      ? theme.colorScheme.primary
                       : null,
             ),
             PopupMenuButton<String>(
               tooltip: 'More',
-              onSelected: (v) {
+              onSelected: (v) async {
                 if (v == 'duplicate') {
                   _duplicate();
                 } else if (v == 'share') {
@@ -1934,8 +2033,15 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                 } else if (v == 'pin') {
                   _updateNote((n) => n.copyWith(pinned: !n.pinned));
                 } else if (v == 'archive') {
-                  _updateNote((n) => n.copyWith(archived: !n.archived));
-                  if (mounted) Navigator.pop(context);
+                  final archiving = _editingNote?.archived != true;
+                  await _updateNote((n) => n.copyWith(archived: archiving));
+                  if (!context.mounted) return;
+                  _isExiting = true;
+                  Navigator.pop(context);
+                  showSuccessSnackBar(
+                    context,
+                    archiving ? 'Note archived' : 'Note unarchived',
+                  );
                 } else if (v == 'priority') {
                   _showPriorityPicker();
                 } else if (v == 'delete') {
@@ -1944,33 +2050,26 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
               },
               itemBuilder:
                   (ctx) => <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(
-                      value: 'pin',
-                      child: Text(
-                        _editingNote?.pinned == true ? 'Unpin' : 'Pin',
-                      ),
+                    _menuItem(
+                      'pin',
+                      _editingNote?.pinned == true
+                          ? Icons.push_pin_outlined
+                          : Icons.push_pin_rounded,
+                      _editingNote?.pinned == true ? 'Unpin' : 'Pin',
                     ),
-                    PopupMenuItem<String>(
-                      value: 'priority',
-                      child: Text(
-                        'Priority: ${_priorityLabel(_editingNote?.priority ?? 0)}',
-                      ),
+                    _menuItem(
+                      'priority',
+                      Icons.flag_outlined,
+                      'Priority: ${_priorityLabel(_editingNote?.priority ?? 0)}',
                     ),
-                    const PopupMenuItem<String>(
-                      value: 'duplicate',
-                      child: Text('Duplicate'),
-                    ),
-                    const PopupMenuItem<String>(
-                      value: 'share',
-                      child: Text('Share'),
-                    ),
-                    PopupMenuItem<String>(
-                      value: 'archive',
-                      child: Text(
-                        _editingNote?.archived == true
-                            ? 'Unarchive'
-                            : 'Archive',
-                      ),
+                    _menuItem('duplicate', Icons.copy_rounded, 'Duplicate'),
+                    _menuItem('share', Icons.share_outlined, 'Share'),
+                    _menuItem(
+                      'archive',
+                      _editingNote?.archived == true
+                          ? Icons.unarchive_outlined
+                          : Icons.archive_outlined,
+                      _editingNote?.archived == true ? 'Unarchive' : 'Archive',
                     ),
                     if (_editingNote?.id != null) ...[
                       const PopupMenuDivider(),
@@ -1983,7 +2082,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                               color: Theme.of(ctx).colorScheme.error,
                               size: 20,
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 12),
                             Text(
                               'Delete Note',
                               style: TextStyle(
@@ -2005,126 +2104,204 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                      : const Icon(Icons.save),
+                      : const Icon(Icons.check_rounded),
               tooltip: 'Save',
               onPressed: _saving ? null : _save,
             ),
+            const SizedBox(width: 4),
           ],
         ),
         body: SafeArea(
           top: false,
           child: Column(
             children: [
-              QuillSimpleToolbar(
-                controller: _controller,
-                config: const QuillSimpleToolbarConfig(
-                  showBoldButton: true,
-                  showItalicButton: true,
-                  showUnderLineButton: true,
-                  showStrikeThrough: true,
-                  showListNumbers: true,
-                  showListBullets: true,
-                  showListCheck: true,
-                  showQuote: true,
-                  showClearFormat: true,
-                  showBackgroundColorButton: false,
-                  showColorButton: false,
-                  showSubscript: false,
-                  showSuperscript: false,
-                  showInlineCode: false,
-                  showCodeBlock: false,
-                  showIndent: false,
-                  showDirection: false,
-                  showLink: false,
-                  showSearchButton: false,
-                  showFontFamily: false,
-                  showFontSize: false,
-                  showSmallButton: false,
-                  showAlignmentButtons: false,
-                  showLineHeightButton: false,
+              // The title lives in the page, not squeezed into the app bar
+              // between five action buttons where it had ~60px to show.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+                child: TextField(
+                  controller: _titleController,
+                  // A new note starts with the cursor in the title.
+                  autofocus: widget.note == null,
+                  textCapitalization: TextCapitalization.sentences,
+                  textInputAction: TextInputAction.next,
+                  onSubmitted: (_) => _editorFocus.requestFocus(),
+                  maxLength: 100,
+                  maxLines: 2,
+                  minLines: 1,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Title',
+                    hintStyle: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
+                    ),
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                  buildCounter: (
+                    context, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) {
+                    if (!isFocused || currentLength < 80) return null;
+                    return Text(
+                      '$currentLength/$maxLength',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    );
+                  },
                 ),
               ),
-              Expanded(child: QuillEditor.basic(controller: _controller)),
-              if (_editingNote != null && _editingNote!.reminderTime != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer.withValues(alpha: 0.3),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.notifications, size: 14),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'Reminder: ${DateFormat.yMMMd().add_jm().format(_editingNote!.reminderTime!)}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close, size: 16),
-                        tooltip: 'Remove reminder',
-                        onPressed: () async {
-                          await _updateNote(
-                            (n) => n.copyWith(reminderTime: null),
-                          );
-                        },
-                      ),
-                    ],
+              if (_editingNote?.reminderTime != null ||
+                  (_editingNote?.priority ?? 0) > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (_editingNote?.reminderTime != null)
+                          InputChip(
+                            avatar: const Icon(
+                              Icons.notifications_active_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              DateFormat.MMMd().add_jm().format(
+                                _editingNote!.reminderTime!,
+                              ),
+                            ),
+                            tooltip: 'Edit reminder',
+                            onPressed: _pickReminder,
+                            deleteButtonTooltipMessage: 'Remove reminder',
+                            onDeleted:
+                                () => _updateNote(
+                                  (n) => n.copyWith(reminderTime: null),
+                                ),
+                          ),
+                        if ((_editingNote?.priority ?? 0) > 0)
+                          ActionChip(
+                            avatar: const Icon(Icons.flag_rounded, size: 16),
+                            label: Text(_priorityLabel(_editingNote!.priority)),
+                            tooltip: 'Change priority',
+                            onPressed: _showPriorityPicker,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
+                decoration: BoxDecoration(
+                  border: Border.symmetric(
+                    horizontal: BorderSide(
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: 0.6,
+                      ),
+                    ),
+                  ),
                 ),
+                child: QuillSimpleToolbar(
+                  controller: _controller,
+                  config: const QuillSimpleToolbarConfig(
+                    // One row that scrolls sideways, instead of the buttons
+                    // wrapping onto a second row and eating editor space.
+                    multiRowsDisplay: false,
+                    color: Colors.transparent,
+                    showBoldButton: true,
+                    showItalicButton: true,
+                    showUnderLineButton: true,
+                    showStrikeThrough: true,
+                    showListNumbers: true,
+                    showListBullets: true,
+                    showListCheck: true,
+                    showQuote: true,
+                    showClearFormat: true,
+                    showBackgroundColorButton: false,
+                    showColorButton: false,
+                    showSubscript: false,
+                    showSuperscript: false,
+                    showInlineCode: false,
+                    showCodeBlock: false,
+                    showIndent: false,
+                    showDirection: false,
+                    showLink: false,
+                    showSearchButton: false,
+                    showFontFamily: false,
+                    showFontSize: false,
+                    showSmallButton: false,
+                    showAlignmentButtons: false,
+                    showLineHeightButton: false,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: QuillEditor.basic(
+                  controller: _controller,
+                  focusNode: _editorFocus,
+                  scrollController: _editorScroll,
+                  config: const QuillEditorConfig(
+                    placeholder: 'Start writing…',
+                    padding: EdgeInsets.fromLTRB(20, 16, 20, 24),
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                 decoration: BoxDecoration(
                   border: Border(
                     top: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
+                      color: theme.colorScheme.outlineVariant.withValues(
+                        alpha: 0.6,
+                      ),
                     ),
                   ),
                 ),
                 child: Row(
                   children: [
-                    Text(
-                      wordCount,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                    // Rebuilds with the document so the count is live.
+                    ListenableBuilder(
+                      listenable: _controller,
+                      builder:
+                          (context, _) => Text(
+                            _wordCount(_currentContent()),
+                            style: mutedStyle,
+                          ),
                     ),
                     if (_saveStatus.isNotEmpty) ...[
                       const SizedBox(width: 12),
-                      if (_saveStatus == 'Saving...')
+                      if (_saveStatus == 'Saving...') ...[
                         const SizedBox(
                           width: 12,
                           height: 12,
                           child: CircularProgressIndicator(strokeWidth: 1.5),
                         ),
-                      if (_saveStatus == 'Saving...') const SizedBox(width: 4),
-                      Text(
-                        _saveStatus,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(_saveStatus, style: mutedStyle),
                     ],
                     if (_editingNote != null) ...[
-                      const Spacer(),
-                      Flexible(
+                      const SizedBox(width: 12),
+                      Expanded(
                         child: Text(
-                          'Created: ${DateFormat.yMMMd().add_jm().format(_editingNote!.createdAt)}',
-                          style: Theme.of(
-                            context,
-                          ).textTheme.labelSmall?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          'Edited ${DateFormat.yMMMd().add_jm().format(_editingNote!.updatedAt)}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
                           ),
+                          textAlign: TextAlign.end,
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
                         ),
@@ -2136,6 +2313,19 @@ class _NoteEditorScreenState extends State<NoteEditorScreen>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _menuItem(String value, IconData icon, String label) {
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        ],
       ),
     );
   }

@@ -248,7 +248,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap scientific toggle
-      final sciBtn = find.text('Scientific OFF');
+      final sciBtn = find.text('Scientific');
       if (sciBtn.evaluate().isNotEmpty) {
         await tester.tap(sciBtn);
         await tester.pumpAndSettle();

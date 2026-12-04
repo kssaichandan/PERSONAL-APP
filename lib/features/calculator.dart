@@ -191,9 +191,19 @@ class CalculatorProvider extends ChangeNotifier {
       _expression = '';
       _result = '';
     }
-    if (value == 'C' || value == 'CE') {
+    if (value == 'C') {
       _expression = '';
       _result = '';
+    } else if (value == 'CE') {
+      // Clear entry: drop only the number being typed, keeping the rest of
+      // the expression (it used to do exactly what C does). With a result
+      // showing there is no entry in progress, so start fresh.
+      if (_result.isNotEmpty) {
+        _expression = '';
+        _result = '';
+      } else {
+        _expression = _expression.replaceFirst(RegExp(r'[0-9.]+$'), '');
+      }
     } else if (value == '⌫') {
       if (_expression.isNotEmpty) {
         _expression = _expression.substring(0, _expression.length - 1);
@@ -305,6 +315,24 @@ class CalculatorProvider extends ChangeNotifier {
     }
   }
 
+  void reciprocal() {
+    HapticFeedback.lightImpact();
+    _lastExpression = '';
+    if (_result == 'Error' ||
+        _result == 'Incomplete expression' ||
+        _result == 'Cannot divide by zero') {
+      _expression = '';
+      _result = '';
+      notifyListeners();
+      return;
+    }
+    if (_expression.isNotEmpty) {
+      _expression = '1÷($_expression)';
+      _result = '';
+      notifyListeners();
+    }
+  }
+
   int _pos = 0;
   String _input = '';
 
@@ -344,16 +372,37 @@ class CalculatorProvider extends ChangeNotifier {
 
   num _term() {
     num result = _factor();
-    while (_pos < _input.length &&
-        (_input[_pos] == '×' || _input[_pos] == '÷')) {
-      final op = _input[_pos++];
-      final right = _factor();
-      if (op == '÷' && right == 0) {
-        return double.infinity;
+    while (_pos < _input.length) {
+      final ch = _input[_pos];
+      if (ch == '×' || ch == '÷') {
+        _pos++;
+        final right = _factor();
+        if (ch == '÷' && right == 0) {
+          return double.infinity;
+        }
+        result = ch == '×' ? result * right : result / right;
+      } else if (_startsImplicitFactor()) {
+        // "2π", "3(4+1)", "2sin(30)": a value followed directly by a bracket,
+        // constant or function multiplies, as it does on paper.
+        result = result * _factor();
+      } else {
+        break;
       }
-      result = op == '×' ? result * right : result / right;
     }
     return result;
+  }
+
+  bool _startsImplicitFactor() {
+    final rest = _input.substring(_pos);
+    return rest.startsWith('(') ||
+        rest.startsWith('π') ||
+        rest.startsWith('√') ||
+        rest.startsWith('sin') ||
+        rest.startsWith('cos') ||
+        rest.startsWith('tan') ||
+        rest.startsWith('log') ||
+        rest.startsWith('ln') ||
+        rest.startsWith('sqrt');
   }
 
   num _factor() {
@@ -436,8 +485,15 @@ class CalculatorProvider extends ChangeNotifier {
       _pos++;
     }
     if (_pos == start) throw FormatException('Unexpected: ${_input[_pos]}');
-    var result = double.parse(_input.substring(start, _pos));
-    return result;
+    // Large results are shown as "1.234568e+15"; chaining off one must read
+    // the exponent instead of failing on the 'e'.
+    final exponent = RegExp(r'^e[+\-]?\d+').firstMatch(_input.substring(_pos));
+    if (exponent != null) _pos += exponent.group(0)!.length;
+    final parsed = double.tryParse(_input.substring(start, _pos));
+    if (parsed == null) {
+      throw FormatException('Bad number: ${_input.substring(start, _pos)}');
+    }
+    return parsed;
   }
 }
 
@@ -508,7 +564,8 @@ class CalculatorScreen extends StatelessWidget {
                 final totalHeight = constraints.maxHeight;
                 final isSci = settings.scientificMode;
                 final numRows = isSci ? 8 : 5;
-                const toggleHeight = 62.0;
+                // 48dp toggle plus its padding (tighter in scientific mode).
+                final toggleHeight = isSci ? 58.0 : 62.0;
                 final bottomGap = isSci ? 4.0 : 8.0;
                 // Vertical padding baked into every keypad row by _ButtonGrid.
                 final rowPadding = isSci ? 8.0 : 12.0;
@@ -522,7 +579,9 @@ class CalculatorScreen extends StatelessWidget {
                       1.0,
                       2.0,
                     );
-                final displayMinHeight = (isSci ? 124.0 : 140.0) * textFactor;
+                // Scientific mode trims the display floor so all eight key rows
+                // fit on a typical phone without scrolling to reach "=".
+                final displayMinHeight = (isSci ? 100.0 : 140.0) * textFactor;
 
                 // Shrink the keys toward the 48dp touch-target floor before
                 // falling back to a scrolling keypad.
@@ -613,9 +672,12 @@ class _DisplayArea extends StatelessWidget {
     final isLandscape =
         MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
     final displayExpr = calc.displayExpression;
+    // With nothing typed, the expression line stays blank (a space keeps its
+    // height) rather than repeating the big "0" below it.
     final formattedExpr = CalculatorProvider.formatDisplayNumber(
-      displayExpr.isEmpty ? '0' : displayExpr,
+      displayExpr.isEmpty ? ' ' : displayExpr,
     );
+    final canCopy = calc.result.isNotEmpty && !hasError;
     final formattedRes = CalculatorProvider.formatDisplayNumber(calc.result);
 
     return Container(
@@ -813,9 +875,16 @@ class _DisplayArea extends StatelessWidget {
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             return GestureDetector(
-                              onTap: () => _copyResult(context, calc.result),
+                              // Honour the "Copy result on tap" setting, and
+                              // never copy an empty result or an error text.
+                              onTap:
+                                  canCopy && settings.copyOnTap
+                                      ? () => _copyResult(context, formattedRes)
+                                      : null,
                               onLongPress:
-                                  () => _copyResult(context, calc.result),
+                                  canCopy
+                                      ? () => _copyResult(context, formattedRes)
+                                      : null,
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
                                   maxWidth: constraints.maxWidth,
@@ -868,17 +937,25 @@ class _DisplayArea extends StatelessWidget {
                           },
                         ),
                       ),
-                      SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: IconButton(
-                          icon: const Icon(Icons.copy_rounded, size: 20),
-                          tooltip: 'Copy result',
-                          padding: EdgeInsets.zero,
-                          onPressed:
-                              calc.result.isNotEmpty && !hasError
-                                  ? () => _copyResult(context, formattedRes)
-                                  : null,
+                      // Only offered when there is something to copy; the
+                      // space is kept so the number does not jump sideways.
+                      Visibility(
+                        visible: canCopy,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: IconButton(
+                            icon: const Icon(Icons.copy_rounded, size: 20),
+                            tooltip: 'Copy result',
+                            padding: EdgeInsets.zero,
+                            onPressed:
+                                canCopy
+                                    ? () => _copyResult(context, formattedRes)
+                                    : null,
+                          ),
                         ),
                       ),
                     ],
@@ -960,9 +1037,9 @@ class _ScientificToggle extends StatelessWidget {
                           children: [
                             Icon(
                               isSci
-                                  ? Icons.science_rounded
+                                  ? Icons.check_circle_rounded
                                   : Icons.science_outlined,
-                              size: 15,
+                              size: 16,
                               color:
                                   isSci
                                       ? theme.colorScheme.primary
@@ -971,13 +1048,13 @@ class _ScientificToggle extends StatelessWidget {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                isSci ? 'Scientific ON' : 'Scientific OFF',
+                                'Scientific',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 13,
                                   fontWeight:
-                                      isSci ? FontWeight.w600 : FontWeight.w500,
+                                      isSci ? FontWeight.w700 : FontWeight.w500,
                                   color:
                                       isSci
                                           ? theme.colorScheme.primary
@@ -1014,7 +1091,7 @@ class _ScientificToggle extends StatelessWidget {
                         children: [
                           Icon(
                             Icons.history_rounded,
-                            size: 15,
+                            size: 16,
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 4),
@@ -1024,7 +1101,7 @@ class _ScientificToggle extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 13,
                                 fontWeight: FontWeight.w500,
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -1070,6 +1147,7 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (context) {
       return Consumer<CalculatorProvider>(
         builder: (context, provider, _) {
@@ -1077,24 +1155,18 @@ void _showHistoryBottomSheet(BuildContext context, CalculatorProvider calc) {
             constraints: BoxConstraints(
               maxHeight: MediaQuery.of(context).size.height * 0.75,
             ),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              16 + MediaQuery.viewPaddingOf(context).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 32,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.4,
-                      ),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
+                // (The theme's sheet drag handle is shown above; a second,
+                // hand-drawn one used to sit right under it.)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -1417,15 +1489,17 @@ class _ButtonGrid extends StatelessWidget {
         MediaQuery.of(context).size.width > MediaQuery.of(context).size.height;
 
     // Structured 5-column x 8-row compact matrix in Scientific mode
+    // Digits form the usual 7-8-9 / 4-5-6 / 1-2-3 / 0 block (0 used to sit
+    // beside the 3), operators stay in the right-hand column.
     final sciGrid = [
       ['MC', 'MR', 'M+', 'M-', '⌫'],
       ['sin', 'cos', 'tan', 'log', 'ln'],
-      ['(', ')', '^', 'x²', '%'],
-      ['C', 'CE', '√', 'π', '÷'],
-      ['7', '8', '9', 'e', '×'],
-      ['4', '5', '6', '±', '-'],
-      ['1', '2', '3', '0', '+'],
-      ['.', '='],
+      ['(', ')', '^', 'x²', '√'],
+      ['C', 'CE', 'π', 'e', '÷'],
+      ['7', '8', '9', '%', '×'],
+      ['4', '5', '6', '1/x', '-'],
+      ['1', '2', '3', '±', '+'],
+      ['0', '.', '='],
     ];
 
     // Standard 4-column x 5-row clean matrix in Basic mode
@@ -1478,6 +1552,7 @@ class _ButtonGrid extends StatelessWidget {
                               'π',
                               'e',
                               'x²',
+                              '1/x',
                               '%',
                               '(',
                               ')',
@@ -1516,9 +1591,15 @@ class _ButtonGrid extends StatelessWidget {
                             // final row leaves empty, so every row still lines
                             // up with the grid above it.
                             final columns = scientific ? 5 : 4;
+                            // In a short last row, 0 and = widen to fill it.
+                            final spare = columns - row.length;
                             final buttonFlex =
-                                (label == '=' && row.length < columns)
-                                    ? columns - (row.length - 1)
+                                spare <= 0
+                                    ? 1
+                                    : label == '0'
+                                    ? 1 + spare ~/ 2
+                                    : label == '='
+                                    ? 1 + spare - spare ~/ 2
                                     : 1;
 
                             return Expanded(
@@ -1593,15 +1674,19 @@ class _ButtonGrid extends StatelessWidget {
                                                             ? (isFn ? 14 : 13)
                                                             : scientific
                                                             ? (isNumber
-                                                                ? 17
+                                                                ? 18
                                                                 : (isFn
                                                                     ? 15
-                                                                    : 14))
+                                                                    : (isOp
+                                                                        ? 20
+                                                                        : 15)))
                                                             : (isNumber
-                                                                ? 22
+                                                                ? 24
                                                                 : (isFn
-                                                                    ? 15
-                                                                    : 17)),
+                                                                    ? 17
+                                                                    : (isOp
+                                                                        ? 26
+                                                                        : 18))),
                                                     letterSpacing: 0.3,
                                                     fontWeight:
                                                         isOp || isEquals
@@ -1634,6 +1719,7 @@ class _ButtonGrid extends StatelessWidget {
       '√' => 'Square root',
       'x²' => 'Square',
       '±' => 'Plus minus',
+      '1/x' => 'Reciprocal',
       '⌫' => 'Backspace',
       'C' => 'Clear all',
       'CE' => 'Clear entry',
@@ -1660,6 +1746,8 @@ class _ButtonGrid extends StatelessWidget {
   void _handlePress(CalculatorProvider calc, String label) {
     if (label == 'x²') {
       calc.square();
+    } else if (label == '1/x') {
+      calc.reciprocal();
     } else if (label == 'MC') {
       calc.memoryClear();
     } else if (label == 'MR') {

@@ -18,8 +18,10 @@ android {
         applicationId = "com.example.personal_app"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        // From pubspec.yaml's `version:`, so each release carries its real
+        // version (it was hardcoded to 1.0.0 / 1, which Settings displayed).
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
         multiDexEnabled = true
     }
 

@@ -105,12 +105,15 @@ class _SectionHeader extends StatelessWidget {
             child: Icon(icon, size: 18, color: theme.colorScheme.primary),
           ),
           const SizedBox(width: 10),
-          Text(
-            title.toUpperCase(),
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.1,
-              color: theme.colorScheme.onSurfaceVariant,
+          Flexible(
+            child: Text(
+              title.toUpperCase(),
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.1,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -246,7 +249,7 @@ class _AppearanceSection extends StatelessWidget {
                                   crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
-                                      'Accent Color Theme',
+                                      'Accent Color',
                                       style: theme.textTheme.titleMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.w600,
@@ -499,7 +502,7 @@ class _AppearanceSection extends StatelessWidget {
       currentColor: settings.colorSeed,
       title: 'Accent Color Palette',
       resetLabel: 'Default Accent Color',
-      resetSubtitle: 'Reset to standard Flutter blue',
+      resetSubtitle: 'Back to the original blue',
       defaultResetColor: Colors.blue,
       presets: appDefaultColorPresets,
       onPreviewChanged: settings.setColorSeed,
@@ -541,14 +544,20 @@ class _ThemePreviewCard extends StatelessWidget {
         (mode == ThemeMode.system &&
             MediaQuery.of(context).platformBrightness == Brightness.dark);
 
-    final bgMockup =
-        isDarkMockup
-            ? theme.colorScheme.surfaceDim
-            : theme.colorScheme.surfaceContainerLow;
-    final cardMockup =
-        isDarkMockup
-            ? theme.colorScheme.surfaceContainerLow
-            : theme.colorScheme.surface;
+    // Preview with the real light / dark palettes for the current accent:
+    // drawn from the active scheme, "Dark" looked as light as "Light".
+    final lightScheme = ColorScheme.fromSeed(
+      seedColor: theme.colorScheme.primary,
+      brightness: Brightness.light,
+    );
+    final darkScheme = ColorScheme.fromSeed(
+      seedColor: theme.colorScheme.primary,
+      brightness: Brightness.dark,
+    );
+    final mockScheme = isDarkMockup ? darkScheme : lightScheme;
+    final bgMockup = mockScheme.surface;
+    final cardMockup = mockScheme.surfaceContainerHighest;
+    final accentMockup = mockScheme.primary;
 
     return Material(
       color: Colors.transparent,
@@ -589,21 +598,13 @@ class _ThemePreviewCard extends StatelessWidget {
                     children: [
                       if (mode == ThemeMode.system)
                         Positioned.fill(
-                          child: Column(
+                          child: Row(
                             children: [
                               Expanded(
-                                child: ColoredBox(
-                                  color: theme.colorScheme.surfaceContainerLow,
-                                ),
-                              ),
-                              Container(
-                                height: 1,
-                                color: theme.colorScheme.outlineVariant,
+                                child: ColoredBox(color: lightScheme.surface),
                               ),
                               Expanded(
-                                child: ColoredBox(
-                                  color: theme.colorScheme.inverseSurface,
-                                ),
+                                child: ColoredBox(color: darkScheme.surface),
                               ),
                             ],
                           ),
@@ -620,22 +621,21 @@ class _ThemePreviewCard extends StatelessWidget {
                                   width: 24,
                                   height: 5,
                                   decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary,
+                                    color: accentMockup,
                                     borderRadius: BorderRadius.circular(3),
                                   ),
                                 ),
-                                Icon(
-                                  icon,
-                                  size: 10,
-                                  color: theme.colorScheme.primary,
-                                ),
+                                Icon(icon, size: 10, color: accentMockup),
                               ],
                             ),
                             const SizedBox(height: 6),
                             Container(
                               height: 12,
                               decoration: BoxDecoration(
-                                color: cardMockup,
+                                color:
+                                    mode == ThemeMode.system
+                                        ? cardMockup.withValues(alpha: 0.7)
+                                        : cardMockup,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
@@ -644,7 +644,10 @@ class _ThemePreviewCard extends StatelessWidget {
                               height: 12,
                               width: 32,
                               decoration: BoxDecoration(
-                                color: cardMockup,
+                                color:
+                                    mode == ThemeMode.system
+                                        ? cardMockup.withValues(alpha: 0.7)
+                                        : cardMockup,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
@@ -781,7 +784,7 @@ class _NotificationsSection extends StatelessWidget {
                   'Event Reminders',
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: const Text('Get notified before calendar events'),
+                subtitle: const Text('Get notified when calendar events start'),
                 value: settings.eventRemindersEnabled,
                 onChanged:
                     enabled
@@ -1192,6 +1195,9 @@ class _DataSectionState extends State<_DataSection> {
       context.read<HabitsProvider>().load();
       context.read<LifeProvider>().loadDOB();
       await context.read<SettingsProvider>().reload();
+      if (context.mounted) {
+        await context.read<SettingsProvider>().resyncNotifications();
+      }
 
       if (!mounted) return;
       setState(() {
@@ -1288,6 +1294,9 @@ class _DataSectionState extends State<_DataSection> {
       if (context.mounted) context.read<HabitsProvider>().load();
       if (context.mounted) context.read<LifeProvider>().loadDOB();
       if (context.mounted) await context.read<SettingsProvider>().reload();
+      if (context.mounted) {
+        await context.read<SettingsProvider>().resyncNotifications();
+      }
 
       if (context.mounted) {
         HapticFeedback.heavyImpact();
@@ -1510,6 +1519,9 @@ class _LifeTrackerSection extends StatelessWidget {
       initialDate: provider.dob ?? DateTime(2000, 1, 1),
       firstDate: DateTime(1900),
       lastDate: DateTime.now(),
+      // Birthdays are years back: open on the year grid, not a month.
+      initialDatePickerMode: DatePickerMode.year,
+      helpText: 'Select your date of birth',
       builder: (context, child) {
         return Theme(
           data: theme.copyWith(

@@ -16,6 +16,15 @@ import '../widgets/app_color_picker.dart';
 
 const int _defaultHabitColor = 0xFF1E88E5;
 
+/// Formats a stored "HH:mm" reminder in the device's 12/24-hour style.
+String _formatHabitTime(BuildContext context, String hhmm) {
+  final parts = hhmm.split(':');
+  final hour = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) : null;
+  if (hour == null || minute == null) return hhmm;
+  return TimeOfDay(hour: hour, minute: minute).format(context);
+}
+
 IconData _getIconData(String name) {
   switch (name) {
     case 'bathtub':
@@ -710,7 +719,10 @@ class HabitsProvider extends ChangeNotifier {
   Future<void> markAllDone() async {
     final today = DateTime.now();
     for (final habit in _habits) {
-      if (!isCompleted(habit.id!, today)) {
+      // A count habit with a target is only "done" once the target is met,
+      // so a single increment left it unfinished.
+      var guard = 0;
+      while (!isCompleted(habit.id!, today) && guard++ < 1000) {
         await incrementLog(habit.id!, today);
       }
     }
@@ -788,16 +800,19 @@ class HabitsProvider extends ChangeNotifier {
     if (habit == null) return {'current': 0, 'max': 0};
     final dates = _habitLogsByHabitId[habitId] ?? {};
     if (dates.isEmpty) return {'current': 0, 'max': 0};
-    final sorted = dates.map((d) => DateTime.parse(d)).toList()..sort();
-    final today = DateTime(
-      DateTime.now().year,
-      DateTime.now().month,
-      DateTime.now().day,
-    );
+    // UTC midnights: local midnights are 23 or 25 hours apart across a
+    // daylight-saving change, which broke "consecutive day" checks.
+    final sorted =
+        dates.map((d) => DateTime.parse('${d}T00:00:00Z')).toList()..sort();
+    final now = DateTime.now();
+    final today = DateTime.utc(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
 
     bool dayCounted(DateTime date) {
-      final count = getCount(habitId, date);
+      final count = getCount(
+        habitId,
+        DateTime(date.year, date.month, date.day),
+      );
       if (habit.isYesNo) return count > 0;
       if (habit.isCountWithTarget) return count >= habit.targetCount;
       return count > 0;
@@ -893,6 +908,9 @@ class _HabitsScreenState extends State<HabitsScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final hasHabits = context.select<HabitsProvider, bool>(
+      (p) => p.habits.isNotEmpty,
+    );
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
@@ -904,13 +922,17 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   decoration: const InputDecoration(
                     hintText: 'Search habits...',
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    filled: false,
                   ),
                   onChanged:
                       (v) => context.read<HabitsProvider>().setSearchQuery(v),
                 )
-                : Text('Habit Tracker', style: theme.textTheme.titleLarge),
+                : const Text('Habit Tracker'),
         actions: [
-          if (!_showSearch)
+          // Mark-all and search do nothing until there is a habit to act on.
+          if (!_showSearch && hasHabits)
             IconButton(
               icon: const Icon(Icons.done_all_rounded),
               tooltip: 'Mark all done',
@@ -931,7 +953,9 @@ class _HabitsScreenState extends State<HabitsScreen> {
                       (ctx) => AlertDialog(
                         title: const Text('Mark All Done'),
                         content: Text(
-                          'Mark all $remaining remaining habit${remaining > 1 ? 's' : ''} as completed for today?',
+                          remaining == 1
+                              ? 'Mark the remaining habit as completed for today?'
+                              : 'Mark all $remaining remaining habits as completed for today?',
                         ),
                         actions: [
                           TextButton(
@@ -947,25 +971,26 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 );
                 if (confirmed == true) {
                   HapticFeedback.mediumImpact();
-                  provider.markAllDone();
+                  await provider.markAllDone();
                 }
               },
             ),
-          IconButton(
-            icon: Icon(
-              _showSearch ? Icons.close_rounded : Icons.search_rounded,
+          if (_showSearch || hasHabits)
+            IconButton(
+              icon: Icon(
+                _showSearch ? Icons.close_rounded : Icons.search_rounded,
+              ),
+              tooltip: _showSearch ? 'Close search' : 'Search habits',
+              onPressed: () {
+                setState(() {
+                  _showSearch = !_showSearch;
+                  if (!_showSearch) {
+                    _searchController.clear();
+                    context.read<HabitsProvider>().setSearchQuery('');
+                  }
+                });
+              },
             ),
-            tooltip: _showSearch ? 'Close search' : 'Search habits',
-            onPressed: () {
-              setState(() {
-                _showSearch = !_showSearch;
-                if (!_showSearch) {
-                  _searchController.clear();
-                  context.read<HabitsProvider>().setSearchQuery('');
-                }
-              });
-            },
-          ),
           if (!_showSearch)
             IconButton(
               icon: const Icon(Icons.add_circle_outline_rounded),
@@ -1033,10 +1058,16 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'No habits match "${provider.searchQuery}"',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        child: Text(
+                          'No habits match "${provider.searchQuery}"',
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1172,72 +1203,65 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   // Wrap, not Row + FittedBox: scaling the toggle down to
                   // fit shrank its tap target below the 48dp minimum. It now
                   // keeps full size and drops to its own line when tight.
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      Text(
-                        _isDetailView ? 'Habit Analytics' : "Today's Checklist",
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                  // Full width, or spaceBetween has no room to push the
+                  // toggle to the right edge.
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Text(
+                          _isDetailView
+                              ? 'Habit Analytics'
+                              : "Today's Checklist",
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      Container(
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          // Stretch so each segment fills the 48dp bar;
-                          // centred, their tap targets were only 41dp tall.
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Semantics(
-                              button: true,
-                              selected: !_isDetailView,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _isDetailView = false);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        !_isDetailView
-                                            ? theme.colorScheme.primary
-                                            : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.checklist_rounded,
-                                        size: 16,
-                                        color:
-                                            !_isDetailView
-                                                ? theme.colorScheme.onPrimary
-                                                : theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Today',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
+                        Container(
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHighest
+                                .withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            // Stretch so each segment fills the 48dp bar;
+                            // centred, their tap targets were only 41dp tall.
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Semantics(
+                                button: true,
+                                selected: !_isDetailView,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _isDetailView = false);
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          !_isDetailView
+                                              ? theme.colorScheme.primary
+                                              : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.checklist_rounded,
+                                          size: 16,
                                           color:
                                               !_isDetailView
                                                   ? theme.colorScheme.onPrimary
@@ -1245,53 +1269,55 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                                       .colorScheme
                                                       .onSurfaceVariant,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Today',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color:
+                                                !_isDetailView
+                                                    ? theme
+                                                        .colorScheme
+                                                        .onPrimary
+                                                    : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            Semantics(
-                              button: true,
-                              selected: _isDetailView,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _isDetailView = true);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 200),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color:
-                                        _isDetailView
-                                            ? theme.colorScheme.primary
-                                            : Colors.transparent,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.insights_rounded,
-                                        size: 16,
-                                        color:
-                                            _isDetailView
-                                                ? theme.colorScheme.onPrimary
-                                                : theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'Details',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
+                              Semantics(
+                                button: true,
+                                selected: _isDetailView,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    setState(() => _isDetailView = true);
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          _isDetailView
+                                              ? theme.colorScheme.primary
+                                              : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(18),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.insights_rounded,
+                                          size: 16,
                                           color:
                                               _isDetailView
                                                   ? theme.colorScheme.onPrimary
@@ -1299,16 +1325,32 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                                       .colorScheme
                                                       .onSurfaceVariant,
                                         ),
-                                      ),
-                                    ],
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          'Details',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color:
+                                                _isDetailView
+                                                    ? theme
+                                                        .colorScheme
+                                                        .onPrimary
+                                                    : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
 
@@ -1587,8 +1629,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                       ),
                                     ),
                                   Positioned(
-                                    right: 0,
-                                    bottom: 0,
+                                    // Top-left: at bottom-right it sat on
+                                    // top of the streak count.
+                                    left: 0,
+                                    top: 0,
                                     child: ReorderableDragStartListener(
                                       index: index,
                                       child: SizedBox(
@@ -1664,7 +1708,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 Text(
                                   resolvedSelected.reminderTime == null
                                       ? 'No reminder set'
-                                      : 'Daily reminder at ${resolvedSelected.reminderTime}',
+                                      : 'Daily reminder at ${_formatHabitTime(context, resolvedSelected.reminderTime!)}',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -1788,9 +1832,22 @@ class _HabitsScreenState extends State<HabitsScreen> {
                     // Monthly section header
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        'Monthly Overview',
-                        style: theme.textTheme.titleMedium,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Monthly Overview',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          Text(
+                            resolvedSelected.isYesNo
+                                ? 'Tap a day to mark it done or undo it'
+                                : 'Tap a day to add one, long-press to remove one',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1938,7 +1995,9 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               ),
                             if (habit.isCount)
                               Text(
-                                '$count / ${habit.targetCount} completed',
+                                habit.targetCount > 0
+                                    ? '$count / ${habit.targetCount} today'
+                                    : '$count today',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color:
                                       isDone
@@ -1952,7 +2011,9 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               )
                             else
                               Text(
-                                isDone ? 'Completed today' : 'Tap to complete',
+                                // The row opens the habit's details; only the
+                                // circle completes it, so don't say "tap".
+                                isDone ? 'Completed today' : 'Not done yet',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color:
                                       isDone
@@ -2087,8 +2148,9 @@ class _HabitsScreenState extends State<HabitsScreen> {
             const SizedBox(height: 20),
             Text(
               'No habits created yet',
+              textAlign: TextAlign.center,
               style: theme.textTheme.titleLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.bold,
               ),
             ),
             const SizedBox(height: 8),
@@ -2099,11 +2161,11 @@ class _HabitsScreenState extends State<HabitsScreen> {
               ),
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
+            FilledButton.icon(
               onPressed: () => _showAddHabitDialog(context),
               icon: const Icon(Icons.add),
               label: const Text('Create Custom Habit'),
-              style: ElevatedButton.styleFrom(
+              style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 14,
@@ -2122,6 +2184,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
             ),
             const SizedBox(height: 12),
             Wrap(
+              alignment: WrapAlignment.center,
               spacing: 10,
               runSpacing: 10,
               children:
@@ -2156,7 +2219,8 @@ class _HabitsScreenState extends State<HabitsScreen> {
 
   void _showAddHabitDialog(BuildContext context) {
     final titleCtrl = TextEditingController();
-    final targetCtrl = TextEditingController();
+    final targetCtrl = TextEditingController(text: '8');
+    String? selectedReminder;
     String selectedIcon = 'star';
     int selectedColor = _colorPresets[0];
     String selectedType = 'yes_no';
@@ -2165,6 +2229,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder:
           (ctx) => StatefulBuilder(
             builder:
@@ -2202,10 +2267,13 @@ class _HabitsScreenState extends State<HabitsScreen> {
                   },
                   child: Padding(
                     padding: EdgeInsets.only(
-                      bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                      bottom:
+                          MediaQuery.of(context).viewInsets.bottom +
+                          MediaQuery.viewPaddingOf(context).bottom +
+                          16,
                       left: 24,
                       right: 24,
-                      top: 24,
+                      top: 8,
                     ),
                     child: SingleChildScrollView(
                       child: Column(
@@ -2224,7 +2292,8 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               ),
                               IconButton(
                                 icon: const Icon(Icons.close),
-                                onPressed: () => Navigator.pop(ctx),
+                                tooltip: 'Close',
+                                onPressed: () => Navigator.maybePop(ctx),
                               ),
                             ],
                           ),
@@ -2306,7 +2375,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               Expanded(
                                 child: _TypeChip(
                                   label: 'Yes / No',
-                                  description: 'Simple done/not done',
+                                  description: 'Done or not',
                                   icon: Icons.check_circle_outline,
                                   selected: selectedType == 'yes_no',
                                   onTap:
@@ -2319,12 +2388,16 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               Expanded(
                                 child: _TypeChip(
                                   label: 'Count + Target',
-                                  description: 'Track with a daily goal',
+                                  description: 'Reach a daily goal',
                                   icon: Icons.track_changes,
                                   selected: selectedType == 'count_target',
                                   onTap:
                                       () => setDialogState(() {
                                         selectedType = 'count_target';
+                                        if (targetCount <= 0) {
+                                          targetCount = 8;
+                                          targetCtrl.text = '8';
+                                        }
                                       }),
                                 ),
                               ),
@@ -2332,7 +2405,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               Expanded(
                                 child: _TypeChip(
                                   label: 'Free Count',
-                                  description: 'Track without a target',
+                                  description: 'Tally, no goal',
                                   icon: Icons.add_circle_outline,
                                   selected: selectedType == 'free_count',
                                   onTap:
@@ -2348,6 +2421,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             TextField(
                               keyboardType: TextInputType.number,
                               controller: targetCtrl,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(4),
+                              ],
                               decoration: const InputDecoration(
                                 labelText: 'Daily Target',
                                 border: OutlineInputBorder(),
@@ -2362,6 +2439,21 @@ class _HabitsScreenState extends State<HabitsScreen> {
                               },
                             ),
                           ],
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Reminder (optional)',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          _ReminderField(
+                            value: selectedReminder,
+                            onChanged:
+                                (v) =>
+                                    setDialogState(() => selectedReminder = v),
+                          ),
                           const SizedBox(height: 24),
                           SizedBox(
                             width: double.infinity,
@@ -2379,7 +2471,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                           name,
                                           selectedIcon,
                                           selectedColor,
-                                          null,
+                                          selectedReminder,
                                           context,
                                           selectedType,
                                           selectedType == 'count_target'
@@ -2480,6 +2572,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder:
           (ctx) => StatefulBuilder(
             builder: (context, setDialogState) {
@@ -2524,10 +2617,13 @@ class _HabitsScreenState extends State<HabitsScreen> {
                 },
                 child: Padding(
                   padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                    bottom:
+                        MediaQuery.of(context).viewInsets.bottom +
+                        MediaQuery.viewPaddingOf(context).bottom +
+                        16,
                     left: 24,
                     right: 24,
-                    top: 24,
+                    top: 8,
                   ),
                   child: SingleChildScrollView(
                     child: Column(
@@ -2544,29 +2640,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                                  tooltip: 'Delete Habit',
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _confirmDeleteHabit(
-                                      context,
-                                      habit,
-                                      provider,
-                                    );
-                                  },
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.close),
-                                  onPressed: () => Navigator.pop(ctx),
-                                ),
-                              ],
+                            IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Close',
+                              onPressed: () => Navigator.maybePop(ctx),
                             ),
                           ],
                         ),
@@ -2646,7 +2723,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             Expanded(
                               child: _TypeChip(
                                 label: 'Yes / No',
-                                description: 'Simple done/not done',
+                                description: 'Done or not',
                                 icon: Icons.check_circle_outline,
                                 selected: selectedType == 'yes_no',
                                 onTap:
@@ -2659,12 +2736,18 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             Expanded(
                               child: _TypeChip(
                                 label: 'Count + Target',
-                                description: 'Track with a daily goal',
+                                description: 'Reach a daily goal',
                                 icon: Icons.track_changes,
                                 selected: selectedType == 'count_target',
                                 onTap:
                                     () => setDialogState(() {
                                       selectedType = 'count_target';
+                                      // A target of 0 is met by doing
+                                      // nothing; start from a real goal.
+                                      if (targetCount <= 0) {
+                                        targetCount = 8;
+                                        targetCtrl.text = '8';
+                                      }
                                     }),
                               ),
                             ),
@@ -2672,7 +2755,7 @@ class _HabitsScreenState extends State<HabitsScreen> {
                             Expanded(
                               child: _TypeChip(
                                 label: 'Free Count',
-                                description: 'Track without a target',
+                                description: 'Tally, no goal',
                                 icon: Icons.add_circle_outline,
                                 selected: selectedType == 'free_count',
                                 onTap:
@@ -2688,6 +2771,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           TextField(
                             keyboardType: TextInputType.number,
                             controller: targetCtrl,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(4),
+                            ],
                             decoration: const InputDecoration(
                               labelText: 'Daily Target',
                               border: OutlineInputBorder(),
@@ -2711,72 +2798,10 @@ class _HabitsScreenState extends State<HabitsScreen> {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        InkWell(
-                          onTap: () async {
-                            TimeOfDay? initial;
-                            if (selectedReminder != null) {
-                              final parts = selectedReminder!.split(':');
-                              initial = TimeOfDay(
-                                hour: int.parse(parts[0]),
-                                minute: int.parse(parts[1]),
-                              );
-                            }
-                            final picked = await showTimePicker(
-                              context: context,
-                              initialTime: initial ?? TimeOfDay.now(),
-                            );
-                            if (picked != null) {
-                              setDialogState(
-                                () =>
-                                    selectedReminder =
-                                        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
-                              );
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.outline,
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.access_time_rounded,
-                                      size: 18,
-                                      color:
-                                          Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(selectedReminder ?? 'No reminder set'),
-                                  ],
-                                ),
-                                if (selectedReminder != null)
-                                  GestureDetector(
-                                    onTap:
-                                        () => setDialogState(
-                                          () => selectedReminder = null,
-                                        ),
-                                    child: Icon(
-                                      Icons.clear_rounded,
-                                      size: 18,
-                                      color:
-                                          Theme.of(context).colorScheme.error,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                        _ReminderField(
+                          value: selectedReminder,
+                          onChanged:
+                              (v) => setDialogState(() => selectedReminder = v),
                         ),
                         const SizedBox(height: 24),
                         Row(
@@ -2880,6 +2905,96 @@ class _HabitsScreenState extends State<HabitsScreen> {
 }
 
 // =============================================================================
+// Reminder field (add / edit sheets)
+// =============================================================================
+
+class _ReminderField extends StatelessWidget {
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  const _ReminderField({required this.value, required this.onChanged});
+
+  Future<void> _pick(BuildContext context) async {
+    TimeOfDay? initial;
+    final current = value;
+    if (current != null) {
+      final parts = current.split(':');
+      final h = int.tryParse(parts.first);
+      final m = parts.length > 1 ? int.tryParse(parts[1]) : null;
+      if (h != null && m != null) initial = TimeOfDay(hour: h, minute: m);
+    }
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: initial ?? TimeOfDay.now(),
+    );
+    if (picked != null) {
+      onChanged(
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final current = value;
+    return Material(
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.colorScheme.outline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _pick(context),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16, right: 4),
+            child: Row(
+              children: [
+                Icon(
+                  current == null
+                      ? Icons.alarm_add_rounded
+                      : Icons.alarm_on_rounded,
+                  size: 20,
+                  color:
+                      current == null
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    current == null
+                        ? 'Add a daily reminder'
+                        : 'Every day at ${_formatHabitTime(context, current)}',
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      color:
+                          current == null
+                              ? theme.colorScheme.onSurfaceVariant
+                              : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+                if (current != null)
+                  IconButton(
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    tooltip: 'Remove reminder',
+                    onPressed: () => onChanged(null),
+                  )
+                else
+                  const SizedBox(width: 12),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// =============================================================================
 // Today Progress Card
 // =============================================================================
 
@@ -2899,7 +3014,11 @@ class _TodayProgressCard extends StatelessWidget {
     final total = provider.todayTotalCount;
     final progress = provider.todayProgress;
 
-    if (total > 0 && completed == total) {
+    // Only celebrate on screen: the tab is kept alive in an IndexedStack, and
+    // this used to pop the snackbar over whatever tab was open at launch.
+    // ignore: deprecated_member_use
+    final visible = TickerMode.of(context);
+    if (total > 0 && completed == total && visible) {
       final dayKey =
           'celebrate-${DateTime.now().toIso8601String().substring(0, 10)}';
       if (!_celebratedDays.contains(dayKey)) {
@@ -2917,7 +3036,7 @@ class _TodayProgressCard extends StatelessWidget {
     } else if (progress < 0.5) {
       motivationalText = "Off to a great start, keep going!";
     } else if (progress < 1.0) {
-      motivationalText = "Over halfway there! Finish strong!";
+      motivationalText = "Halfway there or more, finish strong!";
     } else {
       motivationalText = "Flawless execution! All habits done! 🎉";
     }
@@ -2996,6 +3115,7 @@ class _TodayProgressCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         '$completed of $total Habits Done',
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
@@ -3129,55 +3249,61 @@ class _WeeklyChecklist extends StatelessWidget {
                         provider: provider,
                       )
                     else
-                      AspectRatio(
-                        aspectRatio: 1,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
-                          decoration: BoxDecoration(
-                            color:
-                                completed
-                                    ? Color(habit.color)
-                                    : (isToday
-                                        ? Color(
-                                          habit.color,
-                                        ).withValues(alpha: 0.08)
-                                        : theme
-                                            .colorScheme
-                                            .surfaceContainerHighest),
-                            shape: BoxShape.circle,
-                            border: Border.all(
+                      Padding(
+                        // A small gap so neighbouring days don't touch.
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 250),
+                            decoration: BoxDecoration(
                               color:
                                   completed
                                       ? Color(habit.color)
                                       : (isToday
                                           ? Color(
                                             habit.color,
-                                          ).withValues(alpha: 0.4)
-                                          : Colors.transparent),
-                              width: 1.5,
+                                          ).withValues(alpha: 0.08)
+                                          : theme
+                                              .colorScheme
+                                              .surfaceContainerHighest),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color:
+                                    completed
+                                        ? Color(habit.color)
+                                        : (isToday
+                                            ? Color(
+                                              habit.color,
+                                            ).withValues(alpha: 0.4)
+                                            : Colors.transparent),
+                                width: 1.5,
+                              ),
                             ),
+                            child:
+                                completed
+                                    ? Icon(
+                                      Icons.check_rounded,
+                                      color:
+                                          Color(
+                                                    habit.color,
+                                                  ).computeLuminance() >
+                                                  0.6
+                                              ? Colors.black87
+                                              : Colors.white,
+                                      size: 22,
+                                    )
+                                    : (isFuture
+                                        ? Icon(
+                                          Icons.lock_outline_rounded,
+                                          color: theme
+                                              .colorScheme
+                                              .onSurfaceVariant
+                                              .withValues(alpha: 0.4),
+                                          size: 16,
+                                        )
+                                        : null),
                           ),
-                          child:
-                              completed
-                                  ? Icon(
-                                    Icons.check_rounded,
-                                    color:
-                                        Color(habit.color).computeLuminance() >
-                                                0.6
-                                            ? Colors.black87
-                                            : Colors.white,
-                                    size: 22,
-                                  )
-                                  : (isFuture
-                                      ? Icon(
-                                        Icons.lock_outline_rounded,
-                                        color: theme
-                                            .colorScheme
-                                            .onSurfaceVariant
-                                            .withValues(alpha: 0.4),
-                                        size: 16,
-                                      )
-                                      : null),
                         ),
                       ),
                   ],
@@ -3229,6 +3355,8 @@ class _MonthlyLogCalendar extends StatelessWidget {
       final date = DateTime(currentMonth.year, currentMonth.month, day);
       final isLogged = provider.isCompleted(habit.id!, date);
       final count = provider.getCount(habit.id!, date);
+      final isFutureDay = date.isAfter(DateTime.now());
+      final isToday = DateUtils.isSameDay(date, DateTime.now());
       cells.add(
         Semantics(
           label:
@@ -3248,6 +3376,14 @@ class _MonthlyLogCalendar extends StatelessWidget {
                         provider.incrementLog(habit.id!, date);
                       }
                     },
+            // Count habits only went up from this grid; long-press undoes one.
+            onLongPress:
+                habit.isYesNo || count == 0 || date.isAfter(DateTime.now())
+                    ? null
+                    : () {
+                      HapticFeedback.selectionClick();
+                      provider.decrementLog(habit.id!, date);
+                    },
             child: SizedBox(
               width: 42,
               height: 42,
@@ -3263,10 +3399,12 @@ class _MonthlyLogCalendar extends StatelessWidget {
                             : Colors.transparent,
                     border: Border.all(
                       color:
-                          isLogged
+                          isLogged || isToday
                               ? habitColor
-                              : theme.colorScheme.outlineVariant,
-                      width: isLogged ? 1.5 : 1,
+                              : theme.colorScheme.outlineVariant.withValues(
+                                alpha: isFutureDay ? 0.35 : 1,
+                              ),
+                      width: isLogged || isToday ? 1.5 : 1,
                     ),
                     shape: BoxShape.circle,
                   ),
@@ -3283,7 +3421,10 @@ class _MonthlyLogCalendar extends StatelessWidget {
                               color:
                                   isLogged
                                       ? habitColor
-                                      : theme.colorScheme.onSurface,
+                                      // Days that cannot be logged yet.
+                                      : theme.colorScheme.onSurface.withValues(
+                                        alpha: isFutureDay ? 0.38 : 1,
+                                      ),
                             ),
                           )
                           : Column(
@@ -3379,8 +3520,10 @@ class _MonthlyLogCalendar extends StatelessWidget {
                 children: cells,
               ),
               const Divider(height: 24),
-              // Stats with small progress bars
+              // Stats with small progress bars. Top-aligned: the first block has
+              // an extra line, which pushed the others' icons out of line.
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: _StatBlock(
@@ -3396,7 +3539,8 @@ class _MonthlyLogCalendar extends StatelessWidget {
                     child: _StatBlock(
                       icon: Icons.local_fire_department_rounded,
                       title: 'Current Streak',
-                      value: '$currentStreak days',
+                      value:
+                          '$currentStreak ${currentStreak == 1 ? 'day' : 'days'}',
                       color:
                           theme.brightness == Brightness.dark
                               ? Colors.deepOrange.shade300
@@ -3407,7 +3551,7 @@ class _MonthlyLogCalendar extends StatelessWidget {
                     child: _StatBlock(
                       icon: Icons.emoji_events_rounded,
                       title: 'Best Streak',
-                      value: '$maxStreak days',
+                      value: '$maxStreak ${maxStreak == 1 ? 'day' : 'days'}',
                       color:
                           theme.brightness == Brightness.dark
                               ? Colors.amber.shade300

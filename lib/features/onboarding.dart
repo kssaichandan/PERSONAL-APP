@@ -27,7 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       secondaryIcon: Icons.push_pin_rounded,
       title: 'Never Lose a Great Idea',
       description:
-          'Capture thoughts instantly with rich text notes. Organize with colors and tags, and keep your favorites pinned at the top.',
+          'Capture thoughts instantly with rich text notes. Organize with colors and priorities, set reminders, and keep favorites pinned at the top.',
     ),
     OnboardingPage(
       icon: Icons.checklist_rtl_rounded,
@@ -41,7 +41,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       secondaryIcon: Icons.notifications_active_rounded,
       title: 'Stay On Top of Your Schedule',
       description:
-          'See events, habits, and notes in one unified calendar. Set reminders so nothing slips through the cracks.',
+          'Plan events by month, week, day or agenda, with categories and repeats. Get reminded so nothing slips through the cracks.',
     ),
     OnboardingPage(
       icon: Icons.calculate_rounded,
@@ -55,7 +55,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       secondaryIcon: Icons.flag_rounded,
       title: 'See Your Life in Perspective',
       description:
-          'Track days lived and set life milestones. A gentle reminder to make each day count.',
+          'See the days you have lived and your next milestones, live to the second. A gentle reminder to make each day count.',
     ),
   ];
 
@@ -199,17 +199,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             behavior: HitTestBehavior.opaque,
                             child: Semantics(
                               button: true,
-                              label:
-                                  'Page ${index + 1} of ${_pages.length}',
+                              label: 'Page ${index + 1} of ${_pages.length}',
                               selected: _currentPage == index,
                               child: SizedBox(
                                 width: 48,
                                 height: 48,
                                 child: Center(
                                   child: AnimatedContainer(
-                                    duration: const Duration(
-                                      milliseconds: 300,
-                                    ),
+                                    duration: const Duration(milliseconds: 300),
                                     curve: Curves.easeOutCubic,
                                     width: _currentPage == index ? 32 : 8,
                                     height: 8,
@@ -478,39 +475,53 @@ class OnboardingPage extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              buildIllustration(132, 64, 44, 24),
-              const SizedBox(height: 44),
-              Text(
-                title,
-                style: theme.textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: -0.6,
-                  height: 1.25,
+    // Scrolls only when it must (short screen, very large text) instead of
+    // overflowing; otherwise stays centred like before.
+    return LayoutBuilder(
+      builder:
+          (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 24,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        buildIllustration(132, 64, 44, 24),
+                        const SizedBox(height: 44),
+                        Text(
+                          title,
+                          style: theme.textTheme.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: -0.6,
+                            height: 1.25,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            height: 1.55,
+                            letterSpacing: -0.1,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 16),
-              Text(
-                description,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  height: 1.55,
-                  letterSpacing: -0.1,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
     );
   }
 }
